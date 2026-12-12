@@ -1,0 +1,96 @@
+{
+  "format": "eatpattern-backup",
+  "formatVersion": 2,
+  "appVersion": "0.9.0",
+  "exportedAt": "2025-01-09T12:00:00.000Z",
+  "data": {
+    "trackers": [
+      {
+        "id": "food:chips-and-salty-snacks",
+        "name": "Chips & salty snacks",
+        "groupId": "food",
+        "kind": "presence",
+        "order": 12,
+        "enabled": false,
+        "pinned": false,
+        "archived": false
+      },
+      {
+        "id": "lifestyle:water-intake",
+        "name": "Water intake",
+        "groupId": "lifestyle",
+        "kind": "quantity",
+        "unit": "L",
+        "order": 7,
+        "enabled": false,
+        "pinned": false,
+        "archived": false
+      },
+      {
+        "id": "lifestyle:yoga",
+        "name": "Yoga",
+        "groupId": "lifestyle",
+        "kind": "presence",
+        "order": 0,
+        "enabled": false,
+        "pinned": false,
+        "archived": false
+      }
+    ],
+    "dailyObservations": [
+      {
+        "date": "2025-01-08",
+        "trackerId": "lifestyle:water-intake",
+        "state": "positive",
+        "value": {
+          "kind": "number",
+          "amount": 750,
+          "unit": "ml",
+          "measure": "quantity"
+        }
+      }
+    ],
+    "logEntries": [
+      {
+        "date": "2025-01-08",
+        "trackerId": "food:chips-and-salty-snacks",
+        "state": "positive",
+        "id": "snack"
+      }
+    ],
+    "days": [],
+    "groups": [],
+    "settings": [],
+    "challenges": [
+      {
+        "id": "yoga",
+        "name": "Yoga",
+        "description": "",
+        "style": "calendar",
+        "symbol": "leaf",
+        "color": "#123456",
+        "status": "active",
+        "breaks": [],
+        "revisions": [
+          {
+            "effective": "2025-01-06",
+            "rules": {
+              "start": "2025-01-06",
+              "kind": "habit",
+              "recurrence": "week",
+              "target": 100,
+              "source": {
+                "kind": "tracker",
+                "trackerId": "lifestyle:yoga"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "challengeProgress": [],
+    "plants": [],
+    "plantAliases": [],
+    "patterns": []
+  }
+}

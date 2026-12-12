@@ -14,7 +14,7 @@ test('downloads a JSON backup, rejects invalid input, and confirms replacement a
   await page.getByRole('button', { name: 'Download JSON backup' }).click();
   const file = await downloaded;
   const backup = await readFile(await file.path(), 'utf8');
-  expect(JSON.parse(backup).appVersion).toBe('0.9.0');
+  expect(JSON.parse(backup).appVersion).toBe('0.9.1');
   expect(JSON.parse(backup).data.days[0].note).toBe('=Synthetic backup note');
   await expect(page.getByText('Backup prepared. Check your browser’s downloads.')).toBeVisible();
 

@@ -5,12 +5,12 @@
   import { afterNavigate } from '$app/navigation';
   import { readJournalFragment } from '$lib/domain/journal-navigation';
   import { liveQuery } from 'dexie';
-  import { challengePeriods } from '$lib/domain/challenges';
+  import { visibleOnToday, challengePeriods } from '$lib/domain/challenges';
   import { db } from '$lib/data/database';
   import { readConfiguration } from '$lib/data/configuration';
   import { plantLogTrackerId } from '$lib/domain/plants';
   import QuickPlantLog from '$lib/ui/QuickPlantLog.svelte';
-  import { confirmRemainingFood, confirmNoSymptoms, type Undo } from '$lib/data/logging';
+  import { AvoidanceConflict, confirmRemainingFood, confirmNoSymptoms, type Undo } from '$lib/data/logging';
   import { assessAbstinence, isFoodTracker, journalGroupName, sortTrackers, type DaySnapshot, type TrackerGroup } from '$lib/domain/daily';
   import { trackerGroups } from '$lib/domain/catalogue';
   import { parseLocalDate, toLocalDate, type LocalDate } from '$lib/domain/local-date';
@@ -35,7 +35,7 @@
   let undo = $state<Undo>();
   let undoing = $state(false);
   let plantChallenge = $state(false);
-  let manualChallenge = $state(false);
+  let dailyChallenge = $state(false);
   let loggingPlants = $state(false);
   let addingTrackers = $state(false);
   let foodConfirmation = $state(false);
@@ -50,7 +50,7 @@
   let linkedDate = $derived(navigation.get('date'));
   let linkedTracker = $derived(date === linkedDate ? navigation.get('tracker') : null);
   let historical = $derived(date && date === linkedDate ? config?.trackers.filter((tracker) =>
-    (!tracker.enabled || tracker.archived) && (day?.observations.some((record) => record.trackerId === tracker.id) ||
+    (!tracker.enabled || tracker.archived) && (tracker.id === linkedTracker || day?.observations.some((record) => record.trackerId === tracker.id) ||
       day?.events.some((record) => record.trackerId === tracker.id || record.food?.categoryIds?.includes(tracker.id)))) ?? [] : []);
   let symptomTrackers = $derived(active.filter(({ groupId, id, kind }) =>
     kind === 'presence' && (groupId === 'symptoms' || id.startsWith('symptoms:'))));
@@ -107,8 +107,7 @@
         return period ? [{ rules: period.rules, showOnToday: challenge.showOnToday }] : [];
       });
       plantChallenge = current.some(({ rules }) => rules.source.kind === 'plants');
-      manualChallenge = current.some(({ rules, showOnToday }) => showOnToday &&
-        rules.source.kind === 'manual' && ['habit', 'days', 'minimum', 'abstinence'].includes(rules.kind));
+      dailyChallenge = current.some(({ rules, showOnToday }) => visibleOnToday(rules, showOnToday));
     });
     return () => subscription.unsubscribe();
   });
@@ -134,8 +133,8 @@
       undo = await action();
       announcement = message;
       return true;
-    } catch {
-      error = 'This change could not be saved. Try again.';
+    } catch (issue) {
+      error = issue instanceof AvoidanceConflict ? issue.message : 'This change could not be saved. Try again.';
       return false;
     }
   }
@@ -199,7 +198,7 @@
 {/if}
 {#if date && today}<WeekStrip {date} {today} select={(value) => { date = value; }} />{/if}
 {#if config && date && day}
-  {#if !active.length && !historical.length && !config.showPlantLogging && !plantChallenge && !manualChallenge && !plantRecords.length}
+  {#if !active.length && !historical.length && !config.showPlantLogging && !plantChallenge && !dailyChallenge && !plantRecords.length}
     <section class="panel">
       <h2>No trackers enabled</h2>
       <p>Add trackers or leave a day note.</p>

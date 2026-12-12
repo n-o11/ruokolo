@@ -1,7 +1,7 @@
 import { plantLogTrackerId } from './plants';
 import { trackerDay, type History } from './analytics';
 import { shiftLocalDate, type LocalDate } from './local-date';
-import { calendarDays, monthAt, weekAt, yearAt, type DateRange } from './periods';
+import { calendarDays, dayCount, monthAt, weekAt, yearAt, type DateRange } from './periods';
 import { plantDiversity, type Plant } from './plants';
 import type { ObservationState } from './trackers';
 
@@ -57,6 +57,19 @@ export interface ManualProgress {
 }
 export type ChallengePeriod = { start: LocalDate; end?: LocalDate; rules: ChallengeRules };
 
+export function quickDaily(rules: ChallengeRules) {
+  return rules.source.kind !== 'plants' && ['habit', 'days', 'abstinence'].includes(rules.kind);
+}
+
+export function visibleOnToday(rules: ChallengeRules, preference?: boolean) {
+  return (preference ?? rules.source.kind !== 'manual') &&
+    (quickDaily(rules) || (rules.source.kind === 'manual' && rules.kind === 'minimum'));
+}
+
+export function completionState(rules: ChallengeRules) {
+  return rules.kind === 'abstinence' && rules.source.kind === 'tracker' ? 'negative' : 'positive';
+}
+
 export function naturalPeriod(recurrence: Exclude<Recurrence, 'once'>, date: LocalDate) {
   if (recurrence === 'week') return weekAt(date);
   if (recurrence === 'month') return monthAt(date);
@@ -85,19 +98,48 @@ export function* challengePeriods(revisions: ChallengeRevision[], today: LocalDa
   }
 }
 
+export function sameRules(a: ChallengeRules, b: ChallengeRules) {
+  return a.start === b.start && a.end === b.end && a.recurrence === b.recurrence &&
+    a.kind === b.kind && a.target === b.target && Boolean(a.everyDay) === Boolean(b.everyDay) &&
+    a.unit === b.unit && (a.stream ?? 'daily') === (b.stream ?? 'daily') &&
+    (a.limitBasis ?? 'days') === (b.limitBasis ?? 'days') &&
+    a.source.kind === b.source.kind && (!('trackerId' in a.source) ||
+      ('trackerId' in b.source && a.source.trackerId === b.source.trackerId));
+}
+
 export function reviseChallenge(revisions: ChallengeRevision[], rules: ChallengeRules, today: LocalDate) {
+  const latest = revisions.at(-1);
+  if (latest && sameRules(latest.rules, rules)) return revisions;
   const current = revisions.filter(({ effective }) => effective <= today).at(-1);
   if (!current) return [{ effective: rules.start, rules }];
+  if (sameRules(current.rules, rules)) return revisions.filter(revision => revision.effective <= today);
   const active = [...challengePeriods(revisions.filter(({ effective }) => effective <= today), today)].at(-1);
-  if (!active || active.start > today) return [{ effective: rules.start, rules }];
+  if (!active) return [{ effective: rules.start, rules }];
+  if (active.start > today) {
+    // A rescheduled start can leave a gap after earlier, completed periods.
+    const earlier = revisions.filter(revision => revision.effective < current.effective);
+    if (!earlier.length) return [{ effective: rules.start, rules }];
+    if (rules.end && rules.end < current.effective) throw new RangeError('Closed periods cannot be shortened.');
+    return [...earlier, { effective: current.effective, rules }];
+  }
   if (active.rules.recurrence === 'once' && (!active.end || active.end >= today)) {
     const earlier = revisions.filter(({ effective }) => effective < current.effective);
     const effective = earlier.length ? current.effective : rules.start;
     return [...earlier, { effective, rules }];
   }
-  const closesCurrentPeriod = active.end && active.end >= today && rules.end &&
-    rules.end >= active.start && rules.end < active.end;
-  const effective = closesCurrentPeriod ? active.start : active.end && active.end >= today ? shiftLocalDate(active.end, 1) : today;
+  // Date corrections affect the open period. Keep closed periods on their original revisions.
+  const datesChanged = current.rules.recurrence !== rules.recurrence || current.rules.start !== rules.start || current.rules.end !== rules.end;
+  if (datesChanged && active.end && active.end >= today) {
+    const previous = [...challengePeriods(revisions, today)].filter(period => period.end && period.end < today).at(-1);
+    const boundary = previous?.end ? shiftLocalDate(previous.end, 1) : rules.start;
+    if (previous && rules.recurrence === 'once' && rules.end && rules.start < boundary) {
+      throw new RangeError('Choose a fixed start on or after ' + boundary + ' to preserve completed periods.');
+    }
+    if (rules.end && rules.end < boundary) throw new RangeError('Closed periods cannot be shortened.');
+    return [...(previous ? revisions.filter(revision => revision.effective < boundary) : []),
+      { effective: boundary, rules }];
+  }
+  const effective = active.end && active.end >= today ? shiftLocalDate(active.end, 1) : today;
   if (rules.end && rules.end < effective) throw new RangeError('End date must be on or after ' + effective + ' for the new configuration.');
   return [...revisions.filter((revision) => revision.effective < effective), { effective, rules }];
 }
@@ -130,6 +172,18 @@ export function convertChallengeValue(amount: number, from: string, to: string) 
   return source && target && source[0] === target[0] ? amount * source[1] / target[1] : undefined;
 }
 
+export function linkedDayState(rules: ChallengeRules, history: History, date: LocalDate, today: LocalDate,
+  row?: ReturnType<typeof trackerDay>): ObservationState {
+  if (!('trackerId' in rules.source)) throw new TypeError('Expected a tracker source');
+  const { trackerId } = rules.source;
+  const { state } = row ?? trackerDay(history, trackerId, date, today);
+  if (state === 'future') return 'missing';
+  if (rules.kind !== 'abstinence') return state;
+  const claim = history.get(date)?.observations.find(row => row.trackerId === trackerId);
+  // Derived conflicts and event states alone cannot confirm avoidance.
+  return state === completionState(rules) && claim?.state !== state ? 'unknown' : state;
+}
+
 function readTracker(period: ChallengePeriod, date: LocalDate, history: History, today: LocalDate) {
   const { rules } = period;
   const source = rules.source;
@@ -146,7 +200,7 @@ function readTracker(period: ChallengePeriod, date: LocalDate, history: History,
   let amount = rules.stream === 'events'
     ? eventAmounts.some((value) => value !== undefined) ? eventAmounts.reduce<number>((sum, value) => sum + (value ?? 0), 0) : undefined
     : mayMeasure(row.value);
-  if (explicitNo && amount === undefined) amount = 0;
+  if (source.trackerId !== 'lifestyle:water-intake' && explicitNo && amount === undefined) amount = 0;
   const consistent = !observation || observation.state === 'positive';
   const numericCovered = rules.stream === 'events'
     ? explicitNo || Boolean(consistent && snapshot?.details?.reviewed && eventAmounts.length && eventAmounts.every((value) => value !== undefined))
@@ -154,7 +208,7 @@ function readTracker(period: ChallengePeriod, date: LocalDate, history: History,
   const eventCovered = explicitNo || Boolean(consistent && snapshot?.details?.reviewed && row.eventCount);
   const values = [observation, ...eventRows].flatMap((record) =>
     record?.state === 'positive' && record.value?.kind === 'items' ? record.value.itemIds : []);
-  const state: ObservationState = row.state === 'future' ? 'missing' : row.state;
+  const state = linkedDayState(rules, history, date, today, row);
   return { state, amount, events: row.eventCount, items: values, numericCovered, eventCovered };
 }
 
@@ -197,9 +251,7 @@ export function challengeResult(challenge: Challenge, period: ChallengePeriod, t
     eligible++;
     const data = rules.source.kind === 'manual' ? readManual(manual.get(date), rules) :
       rules.source.kind === 'plants' ? readManual(undefined, rules) : readTracker(period, date, history, today);
-    let achieved = rules.kind === 'abstinence'
-      ? data.state === (rules.source.kind === 'tracker' ? 'negative' : 'positive')
-      : data.state === 'positive';
+    let achieved = data.state === completionState(rules);
     let known = data.state === 'positive' || data.state === 'negative';
     if (rules.kind === 'minimum') {
       achieved = data.amount !== undefined && data.amount >= rules.target;
@@ -235,8 +287,9 @@ export function challengeResult(challenge: Challenge, period: ChallengePeriod, t
     }
   }
   const scheduledEnd = period.end ?? elapsedEnd;
-  const scheduledDays = daysRule
-    ? [...calendarDays({ start: period.start, end: scheduledEnd })].filter((date) => !excluded(date)).length : 0;
+  const scheduledDays = rules.recurrence === 'once' && rules.end
+    ? dayCount({ start: rules.start, end: rules.end })
+    : daysRule ? [...calendarDays({ start: period.start, end: scheduledEnd })].filter((date) => !excluded(date)).length : 0;
   const target = rules.kind === 'habit' ? Math.ceil(scheduledDays * rules.target / 100) : daysRule ? scheduledDays : rules.target;
   const completeCoverage = eligible > 0 && covered === eligible;
   const exceeded = rules.kind === 'limit' && total > target + 1e-9;

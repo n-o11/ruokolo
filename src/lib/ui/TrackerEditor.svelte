@@ -18,6 +18,7 @@
   let groupId = $state('lifestyle');
   let kind = $state<TrackerKind>('presence');
   let mode = $state<'daily' | 'repeat'>('daily');
+  let simpleWater = $state(false);
   let unit = $state('');
   let labels = $state('');
   let error = $state('');
@@ -34,6 +35,7 @@
     groupId = tracker?.groupId ?? 'lifestyle';
     kind = tracker?.kind ?? 'presence';
     mode = tracker?.mode ?? (tracker ? defaultMode(tracker) : 'daily');
+    simpleWater = tracker?.simpleWater ?? false;
     unit = tracker?.unit ?? '';
     labels = tracker && (tracker.kind === 'rating' || tracker.kind === 'severity') ? ratingLabels(tracker).join('\n') : '';
     color = tracker?.color ?? '#51755b';
@@ -55,6 +57,7 @@
         id: tracker?.id ?? crypto.randomUUID(),
         name: name.trim(), groupId, kind,
         mode: fixed ? tracker?.mode : repeatable ? mode : 'daily',
+        ...(simpleWater ? { simpleWater } : {}),
         unit: predefined ? tracker?.unit : unit.trim() || undefined,
         labels: fixed ? tracker?.labels : score && entries.length ? entries : undefined,
         color: useColor ? color : undefined,
@@ -79,6 +82,9 @@
         {/each}
       </select>
     </label>
+    {#if tracker?.id === 'lifestyle:water-intake'}
+      <label class="inline-field"><input type="checkbox" bind:checked={simpleWater} /> Hide water quantity shortcuts in advanced mode</label>
+    {/if}
     <label>Tracking type
       <select bind:value={kind} disabled={fixed}>
         {#each Object.entries(trackerKinds) as [key, label] (key)}

@@ -115,7 +115,7 @@ export function summarizeTracker(history: History, definition: string | TrackerD
   const labels = tracker && (tracker.kind === 'rating' || tracker.kind === 'severity' || tracker.groupId === 'symptoms' || tracker.id.startsWith('menstruation:'))
     ? ratingLabels(tracker.kind === 'rating' ? tracker : { ...tracker, kind: 'severity' }) : [];
   const distribution = labels.map((label) => ({ label, count: 0 }));
-  let incomplete = 0;
+  let incomplete = 0, unmeasured = 0;
   const end = today < range.end ? today : range.end;
   const days = dayCount({ start: range.start, end });
   let positive = 0, negative = 0, unknown = 0, events = 0, observed = 0, longest = 0, consecutive = 0;
@@ -144,6 +144,7 @@ export function summarizeTracker(history: History, definition: string | TrackerD
     }
     if (cell.state === 'positive') {
       positive++;
+      if (tracker?.id === 'lifestyle:water-intake' && !cell.value) unmeasured++;
       consecutive = previousPositive && shiftLocalDate(previousPositive, 1) === date ? consecutive + 1 : 1;
       longest = Math.max(longest, consecutive);
       previousPositive = date;
@@ -154,7 +155,7 @@ export function summarizeTracker(history: History, definition: string | TrackerD
     if (cell.value) add(cell.value, 'Daily values');
     for (const value of cell.eventValues) add(value, 'Event values');
   }
-  return { days, observed, positive, negative, unknown, missing: days - positive - negative - unknown, incomplete, distribution, events, longest, values: [...values.values()] };
+  return { days, observed, unmeasured, positive, negative, unknown, missing: days - positive - negative - unknown, incomplete, distribution, events, longest, values: [...values.values()] };
 }
 
 export function historicalTrackers(trackers: TrackerDefinition[], history: History) {

@@ -307,15 +307,26 @@ summary { cursor: pointer; min-height: 44px; padding: .6rem 0; }
 .challenge-grid, .template-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: .75rem;
 }
-.challenge-grid { align-items: start; }
+.challenge-grid { align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); }
+.schedule-summary { font-size: .9rem; font-weight: 600; color: var(--accent); margin: .75rem 0 .25rem; }
+.tracker-tile .water-action { color: var(--accent); font-weight: 700; font-size: .8rem; }
+.challenge-card .challenge-period { color: var(--muted); margin: 0 0 .45rem; }
+.challenge-card .challenge-numbers button { font-size: .85rem; padding: .5rem .85rem; }
+.challenge-card .challenge-calendar, .challenge-card .unit-grid { margin-block: .55rem .1rem; }
+.challenge-card .journal-picker summary { min-height: 36px; padding: .45rem 0; font-size: .8rem; }
+.challenge-card .journal-picker { margin: 0; }
+.challenge-card .journal-picker:not([open]) { display: inline-block; margin-right: .55rem; }
+.challenge-card .challenge-heading { flex-wrap: nowrap; }
+.challenge-card .challenge-heading h2 { font-size: 1.05rem; }
+.challenge-heading h2 svg { flex: none; }
 .challenge-card {
   min-width: 0; border-top: 3px solid var(--challenge-color, var(--accent));
-  border-radius: .65rem; background: var(--surface); padding: .8rem 1rem;
+  border-radius: .65rem; background: var(--surface); padding: .28rem .85rem .18rem;
 }
 .challenge-heading, .challenge-numbers { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .55rem; }
 .challenge-heading h2 { margin: 0; overflow-wrap: anywhere; }
 .challenge-description, .challenge-period { margin: .25rem 0; font-size: .83rem; }
-.challenge-numbers { margin-block: .55rem .25rem; }
+.challenge-numbers { margin-block: .25rem; }
 .challenge-numbers > strong { font-family: inherit; font-size: 1.7rem; font-weight: 500; line-height: 1; }
 .challenge-numbers > strong span { color: var(--muted); font: inherit; font-size: 1.05rem; }
 .challenge-status { background: var(--surface-muted); color: var(--muted); border-radius: .35rem; padding: .2rem .38rem; font-size: .75rem; }

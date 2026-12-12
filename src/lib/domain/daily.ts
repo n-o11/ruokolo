@@ -54,6 +54,7 @@ const restrictions: Record<string, {
   'red-meat-free': { definition: 'No red meat.', categories: ['red-meat'] },
   'vegetarian-day': { definition: 'No meat, fish or seafood.', categories: [...meat, 'fish-and-seafood'] },
   'vegan-day': { definition: 'No animal-derived ingredients, including dairy, eggs and honey.', categories: animal, fact: 'animal-derived' },
+  'snack-free': { definition: 'No snack occasions or chips & salty snacks.', categories: ['chips-and-salty-snacks'], ingredientIndependent: true },
   'caffeine-free': { definition: 'No caffeine.', categories: ['caffeinated-drinks'] },
   'added-sugar-free': { definition: 'No added sugar. Naturally occurring sugar in whole fruit is excluded.', fact: 'added-sugar' },
   'alcohol-free': { definition: 'No alcohol.', categories: ['alcohol'] },
@@ -76,7 +77,8 @@ export function assessAbstinence(trackerId: string, day: DaySnapshot) {
     if (record.state !== 'positive') continue;
     const event = 'id' in record ? record as LogEntry : undefined;
     const categories = [record.trackerId, ...(event?.food?.categoryIds ?? [])];
-    if (rule.categories?.some((category) => categories.includes(`food:${category}`)) ||
+    if ((trackerId === 'abstinence:snack-free' && event?.meal?.occasion === 'snack') ||
+        rule.categories?.some((category) => categories.includes(`food:${category}`)) ||
         (rule.fact && event?.food?.facts?.includes(rule.fact))) {
       conflicts.add(record.trackerId);
     }

@@ -1,5 +1,5 @@
 import type { Challenge, ChallengeRules, ChallengeSource } from './challenges';
-import type { LocalDate } from './local-date';
+import { shiftLocalDate, type LocalDate } from './local-date';
 import { monthAt, weekAt } from './periods';
 
 export interface Template {
@@ -24,6 +24,7 @@ export const templates: Template[] = [
   { id: 'takeaway', section: 'Food & dietary patterns', name: 'Less takeaway', description: 'Set a maximum number of takeaway days per week.', symbol: 'square', rules: { kind: 'limit', source: tracker('meals:takeaway-delivery'), target: 2, limitBasis: 'days', recurrence: 'week' } },
   { id: 'red-meat', section: 'Food & dietary patterns', name: 'Limit red meat', description: 'Set a maximum number of red-meat days per week.', symbol: 'square', rules: { kind: 'limit', source: tracker('food:red-meat'), target: 2, limitBasis: 'days', recurrence: 'week' } },
   { id: 'processed-meat', section: 'Food & dietary patterns', name: 'No processed meat', description: 'Count days you confirmed no processed meat.', symbol: 'leaf', rules: { kind: 'abstinence', source: tracker('food:processed-meat'), everyDay: true, target: 7, recurrence: 'week' } },
+  { id: 'snack', section: 'Food & dietary patterns', name: 'Snack-free days', description: 'Seven consecutive days without snacks.', symbol: 'leaf', rules: { kind: 'abstinence', source: dietary('snack-free'), everyDay: true, target: 7, recurrence: 'once' } },
   { id: 'sugar', section: 'Food & dietary patterns', name: 'No added sugar', description: 'Count confirmed added-sugar-free days.', symbol: 'leaf', rules: { kind: 'abstinence', source: dietary('added-sugar-free'), everyDay: true, target: 7, recurrence: 'week' } },
   { id: 'alcohol', section: 'Food & dietary patterns', name: 'Alcohol-free month', description: 'Confirm alcohol-free days for one calendar month.', symbol: 'water', rules: { kind: 'abstinence', source: dietary('alcohol-free'), everyDay: true, target: 30, recurrence: 'once' } },
   { id: 'soft-drinks', section: 'Food & dietary patterns', name: 'No soft drinks', description: 'Count confirmed soft-drink-free days.', symbol: 'water', rules: { kind: 'abstinence', source: dietary('soft-drink-free'), everyDay: true, target: 7, recurrence: 'week' } },
@@ -42,6 +43,7 @@ export const templates: Template[] = [
 
 export function templateRules(template: Template | undefined, today: LocalDate): ChallengeRules {
   if (!template) return { ...templates.at(-1)!.rules, start: today };
+  if (template.id === 'snack') return { ...template.rules, start: today, end: shiftLocalDate(today, 6) };
   const recurrence = template.rules.recurrence;
   const month = monthAt(today);
   const start = recurrence === 'week' ? weekAt(today).start : recurrence === 'month' || template.id === 'alcohol' ? month.start : today;

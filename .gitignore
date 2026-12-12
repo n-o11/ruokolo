@@ -16,3 +16,7 @@ Thumbs.db
 /personal-backups/
 /browser-profiles/
 /npm-debug.log*
+
+# Local release reviews
+/docs/v*-implementation.md
+/docs/screenshots/v*/

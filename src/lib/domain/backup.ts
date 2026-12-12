@@ -31,6 +31,7 @@ export interface Backup {
   formatVersion: 2;
   appVersion: string;
   exportedAt: string;
+  simpleWater?: boolean;
   data: BackupData;
 }
 
@@ -177,6 +178,7 @@ export function validateBackup(input: unknown): Backup {
   if (input.formatVersion !== 1 && input.formatVersion !== 2) throw new Error('This backup format version is unsupported.');
   const raw = input.data;
   const expected = input.formatVersion === 1 ? backupTables.filter((name) => name !== 'patterns') : backupTables;
+  if (input.simpleWater !== undefined && !boolean(input.simpleWater)) throw new Error('Invalid water preference.');
   if (!id(input.appVersion) || !instant(input.exportedAt) || !object(raw) ||
     Object.keys(raw).length !== expected.length) throw new Error('The backup metadata or table list is invalid.');
   for (const table of expected) {

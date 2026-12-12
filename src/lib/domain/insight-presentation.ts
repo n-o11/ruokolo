@@ -69,6 +69,11 @@ export function insightSummary(history: History, tracker: TrackerDefinition, ran
   } else if (numeric) {
     headline = series ? measurementText(series.average, series.unit, series.measure) : 'No values yet';
     caption = series ? (series.source === 'Daily values' ? 'Daily average' : 'Average per entry') : 'Waiting for a measurement';
+    if (stats.unmeasured) {
+      if (!series) headline = String(stats.unmeasured);
+      caption = (series ? 'Measured average \u00b7 ' + stats.unmeasured + ' ' : '') +
+        (stats.unmeasured === 1 ? 'check-off without quantity' : 'check-offs without quantities');
+    }
   } else if (tracker.kind === 'notes') {
     caption = count === 1 ? 'day with text' : 'days with text';
   } else if (tracker.kind === 'unique-items') {

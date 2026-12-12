@@ -10,12 +10,17 @@ export async function collectBackup(database: EatPatternDatabase = db, exportedA
   return database.transaction('r', tables, async () => {
     const rows = await Promise.all(tables.map((table) => table.toArray()));
     const data = Object.fromEntries(backupTables.map((name, index) => [name, rows[index]])) as unknown as BackupData;
-    return { format: 'eatpattern-backup', formatVersion: 2, appVersion, exportedAt, data };
+    // v0.9.0 rejects unknown tracker fields but accepts optional backup metadata.
+    const water = data.trackers.find(row => row.id === 'lifestyle:water-intake');
+    const simpleWater = water?.simpleWater;
+    if (water) delete water.simpleWater;
+    return { format: 'eatpattern-backup', formatVersion: 2, appVersion, exportedAt, data,
+      ...(simpleWater !== undefined ? { simpleWater } : {}) };
   });
 }
 
 export async function restoreBackup(candidate: unknown, database: EatPatternDatabase = db) {
-  const { data } = validateBackup(candidate);
+  const { data, simpleWater } = validateBackup(candidate);
   const tables = backupTables.map((name) => database.table(name));
   await database.transaction('rw', tables, async () => {
     for (const name of backupTables) {
@@ -23,6 +28,7 @@ export async function restoreBackup(candidate: unknown, database: EatPatternData
       await table.clear();
       await table.bulkAdd(data[name]);
     }
+    if (simpleWater !== undefined) await database.trackers.update('lifestyle:water-intake', { simpleWater });
   });
 }
 

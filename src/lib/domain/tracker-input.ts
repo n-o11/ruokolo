@@ -40,8 +40,12 @@ export function numericInput(tracker: TrackerDefinition, observation?: Observati
   return { ...value, measure: tracker.kind };
 }
 
+export const hydrationGoal = 'Hydration goal completed';
+
 export function recordedLabel(tracker: TrackerDefinition, observation?: Observation): string | undefined {
   if (observation?.state !== 'positive') return;
+  if (tracker.id === 'lifestyle:water-intake' && observation.value?.kind === 'text' &&
+      observation.value.text === hydrationGoal) return hydrationGoal;
   const number = numericInput(tracker, observation);
   if (number) {
     if (number.measure === 'rating' || number.measure === 'severity') {

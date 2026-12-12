@@ -140,7 +140,8 @@ const catalogue: readonly {
       ['cannabis-free','Cannabis-free'],
       ['recreational-drug-free','Recreational drug-free'],
       ['soft-drink-free','Soft drink-free'],
-      ['fast-food-free','Fast food-free']
+      ['fast-food-free','Fast food-free'],
+      ['snack-free','Snack-free']
     ]
   }
 ];

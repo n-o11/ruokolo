@@ -2,6 +2,8 @@
 
 A Ruokolo backup is UTF-8 JSON with the retained `format: "eatpattern-backup"` identifier, `formatVersion: 2`, the producing `appVersion`, an ISO `exportedAt` timestamp, and a `data` object. Version 1 backups from EatPattern restore with an empty saved-pattern list. Ruokolo writes backups in version 2.
 
+Starting with v0.9.1, the optional top-level boolean `simpleWater` hides the advanced water quantity shortcuts when true. The main tile offers a check-off on unrecorded days regardless of this preference. The tracker rows retain their existing format. A water check-off is a positive daily observation with a text value of `Hydration goal completed`. Only numeric values contribute to intake measurements. Older versions can import the backup but do not understand the new check-off or snack-free assessment.
+
 | Key | Contents |
 | --- | --- |
 | `trackers` | Default and custom tracker definitions, stable IDs, units, settings, and archive state |

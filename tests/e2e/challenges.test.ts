@@ -47,7 +47,7 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await dialog(page).getByText('Advanced settings', { exact: true }).click();
   await dialog(page).getByRole('checkbox', { name: 'Show on Today' }).check();
   await dialog(page).getByLabel('Description').fill('Write in my personal journal.');
-  await dialog(page).getByRole('combobox', { name: 'Recurrence', exact: true }).selectOption('week');
+  await dialog(page).getByRole('combobox', { name: 'Schedule', exact: true }).selectOption('week');
   await dialog(page).getByLabel('Start date', { exact: true }).fill('2024-12-30');
   await dialog(page).getByRole('spinbutton', { name: 'Target per period' }).fill('1');
   await dialog(page).getByRole('combobox', { name: 'Visualisation' }).selectOption('calendar');
@@ -61,14 +61,14 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   const prior = goal.getByRole('button', { name: /Dec 30, 2024.*Jan 5, 2025/ });
   await prior.click();
   await goal.getByRole('button', { name: /Jan 3, 2025.*Not recorded/ }).click();
-  await dialog(page).getByRole('button', { name: 'Save progress' }).click();
   await expect(goal.locator('.challenge-numbers')).toContainText('1 / 1');
   await goal.locator('.challenge-menu summary').click();
   await goal.getByRole('button', { name: 'Edit Morning pages' }).click();
   await dialog(page).getByText('Advanced settings', { exact: true }).click();
   await dialog(page).getByRole('spinbutton', { name: 'Target per period' }).fill('3');
   await dialog(page).getByRole('button', { name: 'Save challenge' }).click();
-  await expect(goal.getByText(/Updated rules start Jan 13, 2025/)).toBeVisible();
+  await goal.getByText('Challenge details', { exact: true }).click();
+  await expect(goal.getByText(/Next change takes effect Jan 13, 2025/)).toBeVisible();
   await expect(prior).toContainText('1 / 1');
   await goal.locator('.challenge-menu summary').click();
   await goal.getByRole('button', { name: 'Pause', exact: true }).click();
@@ -87,15 +87,19 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await prior.click();
   await expect(goal.locator('.challenge-numbers')).toContainText('1 / 1');
   await goal.getByRole('button', { name: /Jan 3, 2025.*Recorded toward target/ }).click();
-  await dialog(page).getByRole('button', { name: 'Clear entry' }).click();
   await expect(goal.locator('.challenge-numbers')).toContainText('0 / 1');
   await expect(goal.locator('.challenge-numbers')).toContainText('Insufficient data');
   await navigate(page, 'Today');
   await page.getByRole('button', { name: 'Skip setup' }).click();
   const shortcut = page.getByRole('region', { name: 'Daily challenges' });
   await shortcut.getByRole('button', { name: 'Record progress: Morning pages' }).click();
-  await expect(shortcut.getByRole('button', { name: 'Edit progress: Morning pages' })).toBeVisible();
-  await shortcut.getByRole('button', { name: 'Edit progress: Morning pages' }).click();
+  await expect(shortcut.getByRole('button', { name: 'Undo progress: Morning pages' })).toBeVisible();
+  await shortcut.getByRole('button', { name: 'Undo progress: Morning pages' }).click();
+  await expect(shortcut.getByRole('button', { name: 'Record progress: Morning pages' })).toBeVisible();
+  await shortcut.getByRole('button', { name: 'Challenge details: Morning pages' }).click();
+  await dialog(page).getByRole('button', { name: 'Save progress' }).click();
+  await expect(shortcut.getByRole('button', { name: 'Undo progress: Morning pages' })).toBeVisible();
+  await shortcut.getByRole('button', { name: 'Challenge details: Morning pages' }).click();
   await dialog(page).getByRole('button', { name: 'Clear entry' }).click();
   await expect(shortcut.getByRole('button', { name: 'Record progress: Morning pages' })).toBeVisible();
 });
@@ -247,4 +251,50 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
   await navigate(page, 'Challenges');
   await expect(linked.locator('.challenge-numbers')).toContainText('0 / 7');
+});
+
+test('checks off hidden yoga across views, cancels and confirms deletion', async ({ page }) => {
+  await start(page);
+  await createTemplate(page, 'Daily yoga');
+  const yoga = card(page, 'Daily yoga');
+  await yoga.getByRole('button', { name: 'Complete today' }).click();
+  await expect(yoga.getByText('Undo today')).toBeVisible();
+  await navigate(page, 'Today');
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Undo progress: Daily yoga' }).click();
+  await expect(page.getByRole('button', { name: 'Record progress: Daily yoga' })).toBeVisible();
+  await navigate(page, 'Challenges');
+  await expect(yoga.getByText('Complete today')).toBeVisible();
+  await yoga.getByText('Challenge details', { exact: true }).click();
+  await yoga.getByRole('link', { name: 'Open Yoga in journal' }).click();
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).getByRole('button', { name: 'Yes: Yoga' }).click();
+  await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
+  await navigate(page, 'Challenges');
+  await expect(yoga.getByText('Undo today')).toBeVisible();
+  for (const accept of [false, true]) {
+    await yoga.locator('.challenge-menu summary').click();
+    page.once('dialog', dialog => accept ? dialog.accept() : dialog.dismiss());
+    await yoga.getByRole('button', { name: 'Delete' }).click();
+    await expect(yoga).toHaveCount(accept ? 0 : 1);
+  }
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'No active challenges' })).toBeVisible();
+});
+
+test('corrects the active weekly start and checks off a snack-free day', async ({ page }) => {
+  await start(page);
+  await createTemplate(page, 'Snack-free days');
+  const goal = card(page, 'Snack-free days');
+  await goal.locator('.challenge-menu summary').click();
+  await goal.getByRole('button', { name: 'Edit Snack-free days' }).click();
+  await dialog(page).getByText('Advanced settings', { exact: true }).click();
+  await dialog(page).getByRole('combobox', { name: 'Schedule', exact: true }).selectOption('week');
+  await dialog(page).getByLabel('Start date', { exact: true }).fill('2025-01-07');
+  await dialog(page).getByRole('button', { name: 'Save challenge' }).click();
+  await expect(goal.locator('.challenge-period')).toContainText('Jan 7, 2025');
+  await goal.getByText('Complete today').click();
+  await expect(goal.locator('.challenge-numbers')).toContainText('1 / 6');
+  await goal.getByText('Undo today').click();
+  await expect(goal.locator('.challenge-numbers')).toContainText('0 / 6');
 });

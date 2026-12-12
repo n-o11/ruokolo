@@ -1,7 +1,20 @@
 import type { LocalDate } from '../domain/local-date';
 import type { LogEntry, Observation } from '../domain/trackers';
-import { isFoodTracker } from '../domain/daily';
+import { assessAbstinence, isFoodTracker } from '../domain/daily';
 import { db } from './database';
+
+export class AvoidanceConflict extends Error {}
+
+async function checkAvoidance(date: LocalDate, trackerId: string) {
+  const day = await db.readDay(date);
+  for (const claim of day.observations) {
+    if (claim.state !== 'positive' || !/^abstinence:(snack|added-sugar|alcohol|caffeine)-free$/.test(claim.trackerId)) continue;
+    const assessment = assessAbstinence(claim.trackerId, day);
+    if (assessment?.status === 'contradicted' && (trackerId === claim.trackerId || assessment.sources.includes(trackerId))) {
+      throw new AvoidanceConflict('Conflicting journal entry. Clear the avoidance check or correct the consumption record first.');
+    }
+  }
+}
 
 export type Undo = () => Promise<boolean>;
 
@@ -12,30 +25,34 @@ export function changeObservation(trackerId: string, date: LocalDate, value?: Ob
 export function updateObservation(
   trackerId: string, date: LocalDate, change: (previous?: Observation) => Observation | undefined
 ): Promise<Undo> {
-  return db.transaction('rw', db.dailyObservations, async () => {
+  return db.transaction('rw', db.dailyObservations, db.logEntries, db.days, async () => {
     const previous = await db.getDailyObservation(trackerId, date);
     await db.setDailyObservation(trackerId, date, change(previous));
+    await checkAvoidance(date, trackerId);
     const written = await db.getDailyObservation(trackerId, date);
-    return () => db.transaction('rw', db.dailyObservations, async () => {
+    return () => db.transaction('rw', db.dailyObservations, db.logEntries, db.days, async () => {
       const current = await db.getDailyObservation(trackerId, date);
       if (JSON.stringify(current) !== JSON.stringify(written)) return false;
       await db.setDailyObservation(trackerId, date, previous);
+      await checkAvoidance(date, trackerId);
       return true;
     });
   });
 }
 
 export function changeEvent(id: string, value?: LogEntry): Promise<Undo> {
-  return db.transaction('rw', db.logEntries, async () => {
+  return db.transaction('rw', db.dailyObservations, db.logEntries, db.days, async () => {
     const previous = await db.logEntries.get(id);
     if (value) await db.logEntries.put(value);
     else await db.logEntries.delete(id);
+    if (value) await checkAvoidance(value.date, value.trackerId);
     const written = await db.logEntries.get(id);
-    return () => db.transaction('rw', db.logEntries, async () => {
+    return () => db.transaction('rw', db.dailyObservations, db.logEntries, db.days, async () => {
       const current = await db.logEntries.get(id);
       if (JSON.stringify(current) !== JSON.stringify(written)) return false;
       if (previous) await db.logEntries.put(previous);
       else await db.logEntries.delete(id);
+      if (previous) await checkAvoidance(previous.date, previous.trackerId);
       return true;
     });
   });

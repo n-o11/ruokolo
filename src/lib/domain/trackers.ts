@@ -12,6 +12,7 @@ export interface TrackerDefinition {
   enabled: boolean;
   pinned: boolean;
   archived: boolean;
+  simpleWater?: boolean;
   mode?: 'daily' | 'repeat';
   unit?: string;
   labels?: string[];

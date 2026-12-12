@@ -157,7 +157,8 @@
       <Sheet title={detail.name} close={() => { openTracker = undefined; }}>
         <p class="coverage">{stats.observed} / {stats.days} days recorded · {stats.events} individual entries</p>
         <dl class="state-counts">
-          <div><dt>{detail.id.startsWith('abstinence:') ? 'Confirmed' : detail.kind === 'presence' ? 'Yes' : 'With a value'}</dt><dd>{stats.positive}</dd></div>
+          <div><dt>{detail.id.startsWith('abstinence:') ? 'Confirmed' : detail.kind === 'presence' ? 'Yes' : 'With a value'}</dt><dd>{stats.positive - stats.unmeasured}</dd></div>
+          {#if stats.unmeasured}<div><dt>Completed without measuring</dt><dd>{stats.unmeasured}</dd></div>{/if}
           {#if detail.kind === 'presence'}<div><dt>No</dt><dd>{stats.negative}</dd></div>{/if}
           <div><dt>Unknown</dt><dd>{stats.unknown - stats.incomplete}</dd></div>
           {#if stats.incomplete}<div><dt>Needs a value</dt><dd>{stats.incomplete}</dd></div>{/if}

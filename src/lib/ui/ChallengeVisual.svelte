@@ -1,6 +1,6 @@
 <script lang="ts">
   import { challengeSymbolIcons } from './challenge-icons';
-  import { type Challenge, type ChallengePeriod, type challengeResult } from '$lib/domain/challenges';
+  import { quickDaily, type Challenge, type ChallengePeriod, type challengeResult } from '$lib/domain/challenges';
   import { calendarDays, formatDate } from '$lib/domain/periods';
   import type { LocalDate } from '$lib/domain/local-date';
 
@@ -23,7 +23,7 @@
       {@const cell = entries.get(date)}
       {@const label = formatDate(date) + ' · ' + (date > today ? 'Future' : !cell ? 'Paused or archived date' :
         cell.achieved ? 'Recorded toward target' : cell.state === 'unknown' ? 'Unknown' : cell.state === 'missing' ? 'Not recorded' : 'Recorded')}
-      {#if cell && period.rules.source.kind === 'manual'}
+      {#if cell && challenge.status === 'active' && (quickDaily(period.rules) || period.rules.source.kind === 'manual')}
         <button type="button" class="challenge-day" class:filled={cell.achieved}
           aria-label={label} title={label} onclick={() => edit(date)}>{Number(date.slice(-2))}{cell.state === 'unknown' ? '?' : ''}</button>
       {:else}

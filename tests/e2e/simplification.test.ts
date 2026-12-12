@@ -116,7 +116,7 @@ test('starts a manual exercise challenge and records it in one tap', async ({ pa
   await page.getByRole('button', { name: 'Start challenge' }).click();
   await nav(page, 'Today');
   await page.getByRole('button', { name: 'Record progress: Daily exercise' }).click();
-  await expect(page.getByRole('button', { name: 'Edit progress: Daily exercise' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo progress: Daily exercise' })).toBeVisible();
 });
 
 for (const count of [10, 30]) {

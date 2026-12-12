@@ -253,3 +253,20 @@ test('scopes the symptom shortcut to enabled trackers and preserves reported sym
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(tracker(page, 'Cough')).toHaveAttribute('data-observation', 'missing');
 });
+
+test('checks off a snack-free day and prevents a contradictory snack log', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await nav(page, 'Settings');
+  await enable(page, 'Abstinence & dietary patterns', ['Snack-free']);
+  await enable(page, 'Food & drinks', ['Chips & salty snacks']);
+  await nav(page, 'Today');
+  const goal = tracker(page, 'Snack-free');
+  await goal.getByRole('button', { name: 'Yes: Snack-free' }).click();
+  await expect(goal).toHaveAttribute('data-observation', 'positive');
+  await tracker(page, 'Chips & salty snacks').getByRole('button', { name: 'Yes: Chips & salty snacks' }).click();
+  await expect(page.getByRole('alert')).toContainText('Conflicting journal entry');
+  await page.reload();
+  await expect(goal).toHaveAttribute('data-observation', 'positive');
+  await expect(tracker(page, 'Chips & salty snacks')).toHaveAttribute('data-observation', 'missing');
+});

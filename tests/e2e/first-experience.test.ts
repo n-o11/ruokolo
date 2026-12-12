@@ -90,7 +90,9 @@ for (const profile of [
     await expect(primary(page).getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
     await expect(primary(page).getByRole('link')).toHaveCount(5);
     await page.reload();
-    await expect(tiles(page)).toHaveCount(10);
+    await expect(page.getByRole('region', { name: 'Daily challenges' })
+      .getByRole('article', { name: 'Daily exercise' })).toBeVisible();
+    await expect(tiles(page)).toHaveCount(11);
     await expect(fruit).toHaveAttribute('data-observation', 'positive');
     await expect(primary(page).getByRole('link', { name: 'Challenges' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Synthetic reading' })).toBeVisible();

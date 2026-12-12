@@ -9,7 +9,7 @@
   import ObservationEditor from './ObservationEditor.svelte';
   import Sheet from './Sheet.svelte';
   import PrimaryTrackerInput from './PrimaryTrackerInput.svelte';
-  import { acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
+  import { hydrationGoal, acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
   import { Check, Ellipsis, Minus, Plus } from './icons';
   import { stateIcons, trackerIcon } from './icons';
 
@@ -39,6 +39,7 @@
   let shownState = $derived(incomplete ? 'unknown' : !presence ? dailyState : assessment?.status === 'contradicted' ? 'negative' : assessment?.status === 'uncertain' ? 'unknown' :
     positiveEvents ? 'positive' : dailyState);
   let label = $derived(recordedLabel(tracker, observation));
+  let waterCheck = $derived(tracker.id === 'lifestyle:water-intake' && dailyState === 'missing');
   let canQuickLog = $derived(presence && !plantBatch && !positiveEvents && (dailyState === 'missing' || (!advanced && dailyState !== 'positive')));
   let Icon = $derived(trackerIcon(tracker));
   let symptom = $derived(tracker.groupId === 'symptoms' || tracker.id.startsWith('symptoms:'));
@@ -67,7 +68,11 @@
   }
 
   function quickLog() {
-    if (canQuickLog) setState('positive');
+    if (waterCheck) {
+      void mutate(() => updateObservation(tracker.id, date, current => current ?? {
+        state: 'positive', value: { kind: 'text', text: hydrationGoal }
+      }), hydrationGoal);
+    } else if (canQuickLog) setState('positive');
     else showDetails();
   }
 
@@ -146,7 +151,7 @@
 </script>
 
 <article class="tracker-tile" class:simple-tile={!advanced} class:symptom-tile={symptom} aria-label={tracker.name} data-observation={shownState}>
-  <button class="tile-main" type="button" aria-label={canQuickLog ? 'Yes: ' + tracker.name : 'Open ' + tracker.name + ' details'}
+  <button class="tile-main" type="button" aria-label={waterCheck ? "Complete water goal" : canQuickLog ? 'Yes: ' + tracker.name : 'Open ' + tracker.name + ' details'}
     aria-describedby={visibleValue ? stateId + ' ' + stateId + '-value' : stateId} onclick={quickLog}>
     <span class="tile-icon" style:color={tracker.color}><Icon size={21} strokeWidth={1.7} /></span>
     <strong>{tracker.name.replaceAll('/', '/\u200b')}</strong>
@@ -154,13 +159,18 @@
       <StateIcon size={14} aria-hidden="true" />
       {presence || shownState !== 'positive' ? observationLabels[shownState] : 'Recorded'}
     </span>
+    {#if waterCheck}<span class="tile-value water-action"><Check size={15} />Complete goal</span>{/if}
     {#if visibleValue}<span class="tile-value" id={stateId + '-value'}>{visibleValue}</span>{/if}
     {#if assessment?.status === 'contradicted' || assessment?.status === 'uncertain'}
       <span class="tile-value">{assessment.status === 'contradicted' ? 'Conflicting records' : 'Unconfirmed'}</span>
     {/if}
   </button>
-  <button class="icon-button tile-menu" type="button" aria-label={'Details for ' + tracker.name} onclick={showDetails}><Ellipsis size={19} /></button>
-  {#if advanced && stepper && Boolean(unit) && (tracker.id !== 'lifestyle:water-intake' || ['l', 'ml'].includes(unit.toLowerCase()))}
+  {#if waterCheck}
+    <button class="icon-button tile-menu" type="button" aria-label="Open Water intake details" title="Measure intake" onclick={showDetails}><Ellipsis size={19} /></button>
+  {:else}
+    <button class="icon-button tile-menu" type="button" aria-label={'Details for ' + tracker.name} onclick={showDetails}><Ellipsis size={19} /></button>
+  {/if}
+  {#if advanced && stepper && !tracker.simpleWater && Boolean(unit) && (tracker.id !== 'lifestyle:water-intake' || ['l', 'ml'].includes(unit.toLowerCase()))}
     <div class="tile-steps">
       {#if amount !== undefined && amount > 0}
         <button type="button" class="icon-button" aria-label={'Decrease ' + tracker.name} onclick={() => adjust(-1)}><Minus size={16} /></button>

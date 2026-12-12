@@ -1,4 +1,7 @@
-import { challengePeriods, reviseChallenge, setChallengeStatus, type Challenge, type ChallengeRules, type ChallengeStatus, type ManualProgress } from '../domain/challenges';
+import { defaultTrackers } from '../domain/catalogue';
+import { assessAbstinence } from '../domain/daily';
+import { changeObservation } from './logging';
+import { quickDaily, completionState, challengePeriods, reviseChallenge, setChallengeStatus, type Challenge, type ChallengeRules, type ChallengeStatus, type ManualProgress } from '../domain/challenges';
 import type { LocalDate } from '../domain/local-date';
 import { db } from './database';
 import { readJournal } from './journal';
@@ -23,13 +26,17 @@ export function readChallenges() {
 }
 
 export function saveChallenge(id: string | undefined, metadata: Presentation, rules: ChallengeRules, today: LocalDate) {
-  return db.transaction('rw', db.challenges, async () => {
+  return db.transaction('rw', db.challenges, db.trackers, async () => {
+    const source = rules.source;
+    if ('trackerId' in source && !await db.trackers.get(source.trackerId)) {
+      const tracker = defaultTrackers.find(item => item.id === source.trackerId);
+      if (!tracker) throw new Error('Linked tracker is unavailable.');
+      await db.trackers.add(tracker);
+    }
     const previous = id ? await db.challenges.get(id) : undefined;
     if (id && !previous) throw new Error('This challenge is no longer available.');
     const revisions = previous?.revisions ?? [];
-    const currentRules = revisions.at(-1)?.rules;
-    const updated = JSON.stringify(currentRules) === JSON.stringify(rules)
-      ? revisions : reviseChallenge(revisions, rules, today);
+    const updated = reviseChallenge(revisions, rules, today);
     await db.challenges.put({
       id: previous?.id ?? crypto.randomUUID(), ...metadata, status: previous?.status ?? 'active',
       breaks: previous?.breaks ?? [], revisions: updated
@@ -55,5 +62,45 @@ export function saveManualProgress(id: string, date: LocalDate, today: LocalDate
     }
     if (value) await db.challengeProgress.put({ ...value, challengeId: id, date });
     else await db.challengeProgress.delete([id, date]);
+  });
+}
+
+export function deleteChallenge(id: string) {
+  return db.transaction('rw', db.challenges, db.challengeProgress, async () => {
+    await db.challengeProgress.where('challengeId').equals(id).delete();
+    await db.challenges.delete(id);
+  });
+}
+
+export function toggleDaily(id: string, date: LocalDate, today: LocalDate) {
+  return db.transaction('rw', [db.challenges, db.challengeProgress, db.dailyObservations, db.logEntries, db.days], async () => {
+    const challenge = await db.challenges.get(id);
+    const rules = challenge && [...challengePeriods(challenge.revisions, today)]
+      .find(period => period.start <= date && (!period.end || period.end >= date))?.rules;
+    if (!challenge || challenge.status !== 'active' || !rules || !quickDaily(rules) || date > today ||
+      challenge.breaks.some(range => date >= range.start && (!range.end || date <= range.end))) {
+      throw new Error('This day is unavailable.');
+    }
+    const state = completionState(rules);
+    if (rules.source.kind === 'manual') {
+      const record = await db.challengeProgress.get([id, date]);
+      if (record && (record.amount !== undefined || record.items || record.state !== state)) {
+        throw new Error('Use the progress editor to correct this entry.');
+      }
+      await saveManualProgress(id, date, today, record ? undefined : { state });
+    } else if ('trackerId' in rules.source) {
+      const { trackerId } = rules.source;
+      const day = await db.readDay(date);
+      const record = day.observations.find(row => row.trackerId === trackerId);
+      if ((record && (record.state !== state || record.note || (record.state === 'positive' && record.value))) ||
+          day.events.some(row => row.trackerId === trackerId || row.food?.categoryIds?.includes(trackerId))) {
+        throw new Error('Correct the existing journal entry first. Its details have been preserved.');
+      }
+      const assessment = assessAbstinence(trackerId, day);
+      if (!record && assessment && ['uncertain', 'contradicted'].includes(assessment.status)) {
+        throw new Error('Resolve conflicting or uncertain journal entries first.');
+      }
+      await changeObservation(trackerId, date, record ? undefined : { state });
+    }
   });
 }

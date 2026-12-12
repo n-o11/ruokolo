@@ -187,3 +187,19 @@ test('offers challenge links for compatible tracker types and measurement units'
   await dialog.getByRole('button', { name: 'Save challenge' }).click();
   await expect(tile(page, 'Water total')).toBeVisible();
 });
+
+test('keeps one-tap water completion when quantity shortcuts are hidden', async ({ page }) => {
+  await seed(page);
+  await nav(page, 'Settings');
+  await page.getByRole('button', { name: 'Actions for Water intake' }).click();
+  await page.getByRole('button', { name: 'Edit Water intake' }).click();
+  await page.getByLabel('Hide water quantity shortcuts in advanced mode').check();
+  await page.getByRole('button', { name: 'Save tracker' }).click();
+  await nav(page, 'Today');
+  await page.getByRole('button', { name: 'Complete water goal' }).click();
+  await expect(tile(page, 'Water intake')).toContainText('Hydration goal completed');
+  await page.reload();
+  await expect(tile(page, 'Water intake')).toContainText('Hydration goal completed');
+  await nav(page, 'Insights');
+  await expect(tile(page, 'Water intake')).toContainText('check-off without quantity');
+});

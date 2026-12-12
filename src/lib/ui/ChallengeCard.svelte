@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { toggleDaily, deleteChallenge } from '$lib/data/challenges';
+  import { quickDaily } from '$lib/domain/challenges';
   import { resolve } from '$app/paths';
   import { journalFragment } from '$lib/domain/journal-navigation';
   import { displayNumber, type History } from '$lib/domain/analytics';
-  import { challengeKinds, challengePeriods, challengeResult, progressLabels, type Challenge, type ChallengeStatus, type ManualProgress } from '$lib/domain/challenges';
+  import { sameRules, challengeKinds, challengePeriods, challengeResult, progressLabels, type Challenge, type ChallengeStatus, type ManualProgress } from '$lib/domain/challenges';
   import type { LocalDate } from '$lib/domain/local-date';
-  import { formatDate, formatRange } from '$lib/domain/periods';
+  import { dayCount, formatDate, formatRange } from '$lib/domain/periods';
   import { plantCategories, type Plant } from '$lib/domain/plants';
   import type { TrackerDefinition } from '$lib/domain/trackers';
   import ChallengeVisual from './ChallengeVisual.svelte';
@@ -40,7 +42,29 @@
     period.rules.source.trackerId === 'abstinence:vegan-day' && period.rules.recurrence === 'week'));
   let source = $derived(period?.rules.source);
   let linked = $derived(source && 'trackerId' in source ? trackers.find(({ id }) => id === source.trackerId) : undefined);
-  let pending = $derived(challenge.revisions.find((revision) => revision.effective > today && revision !== challenge.revisions[0]));
+  let pending = $derived(challenge.revisions.find((revision, index) => index > 0 && revision.effective > today &&
+    !sameRules(revision.rules, challenge.revisions[index - 1].rules)));
+
+  let error = $state('');
+  let overall = $derived(challenge.revisions.at(-1)!.rules);
+
+  async function toggle(date: LocalDate) {
+    error = '';
+    try { await toggleDaily(challenge.id, date, today); }
+    catch (issue) { error = issue instanceof Error ? issue.message : 'Could not update progress.'; }
+  }
+
+  async function remove() {
+    actionsOpen = false;
+    if (!confirm('Permanently delete "' + challenge.name + '" and its manual progress and history? Journal entries and trackers will be kept.')) return;
+    try { await deleteChallenge(challenge.id); }
+    catch { error = 'Could not delete the challenge.'; }
+  }
+
+  function selectDay(date: LocalDate) {
+    if (period && quickDaily(period.rules)) void toggle(date);
+    else logDate = date;
+  }
 
   function label(slot: NonNullable<typeof period>) {
     return slot.end ? formatRange({ start: slot.start, end: slot.end }) : 'Since ' + formatDate(slot.start);
@@ -49,7 +73,7 @@
 
 <article class="challenge-card" aria-label={challenge.name} style:--challenge-color={challenge.color}>
   <header class="challenge-heading">
-    <h2><Icon size={25} aria-hidden="true" /> {challenge.name}</h2>
+    <h2><Icon size={20} aria-hidden="true" /> {challenge.name}</h2>
     <div class="actions">
       {#if challenge.status !== 'active'}<span class="challenge-status">{progressLabels[challenge.status]}</span>{/if}
       <details class="challenge-menu" bind:open={actionsOpen}>
@@ -63,31 +87,58 @@
             <button type="button" onclick={() => { actionsOpen = false; changeStatus('active'); }}>{challenge.status === 'archived' ? 'Restore' : 'Resume'}</button>
             {#if challenge.status === 'paused'}<button type="button" onclick={() => { actionsOpen = false; changeStatus('archived'); }}>Archive</button>{/if}
           {/if}
+          <button type="button" onclick={remove}>Delete</button>
         </div>
       </details>
     </div>
   </header>
+  {#if error}<p role="alert">{error}</p>{/if}
   {#if row && period}
     {@const { result } = row}
     {@const kind = period.rules.kind}
     <p class="challenge-period">{label(period)}</p>
+    {@const current = result.cells.find(cell => cell.date === today)}
+    {@const actionable = current && challenge.status === 'active'}
+    {@const largeVisual = challenge.style === 'calendar'
+      ? (period.end ? dayCount({ start: period.start, end: period.end }) : result.cells.length) > 7
+      : challenge.style !== 'bar' && result.target > 7 && kind !== 'limit'}
     <div class="challenge-numbers">
       <strong>{displayNumber(result.total)} <span>/ {displayNumber(result.target)}{period.rules.unit && kind !== 'minimum' ? ' ' + period.rules.unit : ''}</span></strong>
-      <span class="challenge-status">{progressLabels[result.status]}</span>
+      {#if actionable && quickDaily(period.rules)}
+        <button type="button" class:primary={!current?.achieved} onclick={() => toggle(today)}>{current?.achieved ? 'Undo today' : 'Complete today'}</button>
+      {:else if actionable && linked}
+        <a class="text-button" href={resolve('/') + journalFragment(today, linked.id)}>Log {linked.name}</a>
+      {:else if actionable && source?.kind === 'plants'}
+        <button type="button" class="primary" onclick={() => { loggingPlants = true; }}><Plus size={17} /> Log plants</button>
+      {:else if actionable && source?.kind === 'manual'}
+        <button type="button" class="primary" onclick={() => { logDate = today; }}>Record progress</button>
+      {:else}
+        <span class="challenge-status">{progressLabels[result.status]}</span>
+      {/if}
     </div>
     {#if source?.kind === 'dietary' && source.trackerId === 'abstinence:vegan-day' && period.rules.recurrence === 'week'}
       <VeganWeek start={period.start} {today} {history} />
+    {:else if largeVisual}
+      <meter min="0" max={Math.max(result.target, result.total, 1)} value={result.total} aria-label="Progress toward target"></meter>
     {:else}
-      <ChallengeVisual {challenge} {period} {result} {today} edit={(date) => { logDate = date; }} />
-    {/if}
-    {#if source?.kind === 'plants' && challenge.status === 'active'}
-      <button type="button" class="text-button" onclick={() => { loggingPlants = true; }}><Plus size={17} /> Log plants</button>
-    {/if}
-    {#if source?.kind === 'manual' && period.start <= today}
-      <button type="button" class="text-button" onclick={() => { logDate = period.end && period.end < today ? period.end : today; }}>Record or correct progress</button>
+      <ChallengeVisual {challenge} {period} {result} {today} edit={selectDay} />
     {/if}
     <details class="journal-picker challenge-details">
       <summary>Challenge details</summary>
+      {#if largeVisual}
+        <ChallengeVisual {challenge} {period} {result} {today} edit={selectDay} />
+      {/if}
+      <p class="journal-key">{progressLabels[result.status]} &middot; {overall.recurrence === 'once' ? overall.end ? 'Fixed duration' : 'Ongoing' : 'Calendar ' + overall.recurrence}</p>
+      {#if overall.recurrence !== 'once'}
+        <p class="journal-key">Overall &middot; {formatDate(overall.start)} &ndash; {overall.end ? formatDate(overall.end) : 'Open-ended'}</p>
+      {/if}
+      {#if pending}<p class="journal-key">Next change takes effect {formatDate(pending.effective)}.</p>{/if}
+      {#if linked && current && challenge.status === 'active' && quickDaily(period.rules)}
+        <a class="text-button" href={resolve('/') + journalFragment(today, linked.id)}>Open {linked.name} in journal</a>
+      {/if}
+      {#if source?.kind === 'manual' && period.start <= today}
+        <button type="button" class="text-button" onclick={() => { logDate = period.end && period.end < today ? period.end : today; }}>Record or correct progress</button>
+      {/if}
     {#if challenge.description}<p class="challenge-description">{challenge.description}</p>{/if}
     <p class="journal-key">{challengeKinds[kind]}</p>
     {#if kind === 'minimum'}<p class="journal-key">Days reaching {period.rules.target} {period.rules.unit} per day</p>{/if}
@@ -98,7 +149,6 @@
     {/if}
     {#if linked}
       <p class="journal-key">Linked to {linked.name}{linked.archived ? ' (archived)' : linked.enabled ? '' : ' (disabled)'}</p>
-      {#if !linked.enabled && !linked.archived}<a href={resolve('/settings') + '#catalogue'}>Enable linked tracker</a>{/if}
     {/if}
 
     {#if source?.kind === 'plants'}
@@ -151,8 +201,7 @@
     </details>
   {/if}
 
-  {#if pending}<p class="journal-key">Updated rules start {formatDate(pending.effective)}.</p>{/if}
-  {#if rows.length}
+  {#if rows.length > 1}
     <details class="journal-picker challenge-history">
       <summary>Challenge history</summary>
       <ul class="plain-list">

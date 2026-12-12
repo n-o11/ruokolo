@@ -23,6 +23,12 @@ Open the app over HTTPS or run it locally using the commands below. In **Setting
 
 Choose your interests or skip to start with four trackers. Add or edit trackers as your journal grows. Use **Review day** to leave a note or mark the day reviewed. Confirm absence explicitly when you want to record it.
 
+For **Water intake**, tap **Complete goal** on Today or use the tile menu to record an amount. A check-off leaves the quantity blank and does not count toward a measured minimum.
+
+Open **Challenges** from Settings to choose a template or create a goal. **Snack-free days** starts with seven consecutive days. Choose a calendar schedule to reset progress each week, month or year, or choose an ongoing habit to keep tracking without a reset. You can complete or undo simple daily challenges on Today or Challenges. Linked challenges share journal entries, even if the tracker is disabled.
+
+When an update is ready, save any open edits, then choose **Review update** and **Reload and update**. Keep using the same browser profile and site address to access your existing journal.
+
 ## Local development
 
 Use Node.js 22.12 or newer and npm.

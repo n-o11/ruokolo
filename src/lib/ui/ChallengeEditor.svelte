@@ -3,7 +3,8 @@
   import { saveChallenge } from '$lib/data/challenges';
   import { allowsEvents, isFoodTracker } from '$lib/domain/daily';
   import { convertChallengeValue, challengeKinds, challengeStyles, challengeSymbols, type Challenge, type ChallengeRules, type ChallengeSource, type Recurrence } from '$lib/domain/challenges';
-  import { parseLocalDate, type LocalDate } from '$lib/domain/local-date';
+  import { dayCount, formatRange } from '$lib/domain/periods';
+  import { parseLocalDate, shiftLocalDate, type LocalDate } from '$lib/domain/local-date';
   import { templateRules, type Template } from '$lib/domain/templates';
   import { plantLogTrackerId } from '$lib/domain/plants';
   import type { TrackerDefinition } from '$lib/domain/trackers';
@@ -31,15 +32,26 @@
   let kind = $state(initial.kind);
   let sourceKind = $state(initial.source.kind);
   let trackerId = $state('trackerId' in initial.source ? initial.source.trackerId : '');
-  let recurrence = $state<Recurrence>(initial.recurrence);
+  type Schedule = Exclude<Recurrence, 'once'> | 'fixed' | 'ongoing';
+  let schedule = $state<Schedule>(initial.recurrence === 'once' ? initial.end ? 'fixed' : 'ongoing' : initial.recurrence);
+  let recurrence = $derived<Recurrence>(schedule === 'fixed' || schedule === 'ongoing' ? 'once' : schedule);
   let start = $state<string>(initial.start);
-  let end = $state<string>(initial.end ?? '');
+  let cutoff = $state<string>(initial.recurrence === 'once' ? '' : initial.end ?? '');
+  let duration = $state<number | undefined>(initial.recurrence === 'once' && initial.end
+    ? dayCount({ start: initial.start, end: initial.end }) : 7);
+  let fixedRange = $derived.by(() => {
+    if (schedule !== 'fixed' || !duration || !Number.isInteger(duration) || duration < 1) return;
+    try {
+      const first = parseLocalDate(start);
+      return { start: first, end: shiftLocalDate(first, duration - 1) };
+    } catch { return; }
+  });
   let target = $state<number | undefined>(initial.target);
   let unit = $state(initial.unit ?? '');
   let stream = $state<NonNullable<ChallengeRules['stream']>>(initial.stream ?? 'daily');
   let limitBasis = $state<NonNullable<ChallengeRules['limitBasis']>>(initial.limitBasis ?? 'days');
   let everyDay = $state(initial.everyDay ?? false);
-  let showOnToday = $state(untrack(() => challenge ? Boolean(challenge.showOnToday) : true));
+  let showOnToday = $state(untrack(() => challenge?.showOnToday ?? (initial.source.kind !== 'manual' || !challenge)));
   let saving = $state(false);
   let advancedOpen = $state(false);
   let error = $state('');
@@ -55,12 +67,14 @@
         tracker.id.startsWith('medication:') || tracker.id.startsWith('lifestyle:') ||
         (!tracker.id.includes(':') && Boolean(tracker.unit))));
     if (kind === 'unique') return tracker.kind === 'unique-items';
-    if (kind === 'abstinence' || (kind === 'limit' && limitBasis === 'days')) return tracker.kind === 'presence';
+    if (kind === 'abstinence') return tracker.kind === 'presence' && (!tracker.id.startsWith('abstinence:') ||
+      (initial.source.kind === 'tracker' && initial.source.trackerId === tracker.id));
+    if (kind === 'limit' && limitBasis === 'days') return tracker.kind === 'presence';
     if (kind === 'days' || kind === 'habit') return tracker.kind === 'presence';
     return true;
   }).sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name)));
   let targetLabel = $derived(kind === 'limit' ? 'Maximum per period' : kind === 'minimum' ? 'Minimum per day' : kind === 'habit' ? 'Target share of days (%)' : 'Target per period');
-  let canShowOnToday = $derived(sourceKind === 'manual' && ['habit', 'days', 'minimum', 'abstinence'].includes(kind));
+  let canShowOnToday = $derived((sourceKind === 'manual' && kind === 'minimum') || ['habit', 'days', 'abstinence'].includes(kind));
   let PreviewIcon = $derived(style === 'circles' ? challengeSymbolIcons.circle : challengeSymbolIcons[symbol]);
 
   function updateKind() {
@@ -76,7 +90,8 @@
     if (saving) return;
     try {
       const first = parseLocalDate(start);
-      const last = end ? parseLocalDate(end) : undefined;
+      if (schedule === 'fixed' && !fixedRange) throw new Error('Choose a valid start and a whole number of days.');
+      const last = schedule === 'fixed' ? fixedRange?.end : schedule === 'ongoing' || !cutoff ? undefined : parseLocalDate(cutoff);
       if (!name.trim()) throw new Error('Enter a challenge name.');
       if (last && last < first) throw new Error('End date must be on or after the start date.');
       if (target === undefined || !Number.isFinite(target) || target < (kind === 'limit' ? 0 : kind === 'habit' ? 1 : Number.EPSILON) || (kind === 'habit' && target > 100)) {
@@ -95,7 +110,8 @@
       const source: ChallengeSource = sourceKind === 'tracker' || sourceKind === 'dietary'
         ? { kind: sourceKind, trackerId } : { kind: sourceKind };
       const rules: ChallengeRules = {
-        start: first, end: last, recurrence, kind, source, target,
+        start: first, end: last, recurrence, kind, source,
+        target: fixedRange && kind === 'abstinence' && everyDay ? dayCount(fixedRange) : target,
         everyDay: kind === 'abstinence' && everyDay ? true : undefined,
         unit: numeric ? unit.trim() : undefined,
         stream: numeric ? stream : undefined,
@@ -103,7 +119,7 @@
       };
       saving = true;
       await saveChallenge(challenge?.id, { name: name.trim(), description: description.trim(), color, style, symbol,
-        showOnToday: canShowOnToday && showOnToday ? true : undefined }, rules, today);
+        showOnToday: canShowOnToday ? showOnToday : undefined }, rules, today);
       close(true);
     } catch (issue) {
       advancedOpen = true;
@@ -115,7 +131,29 @@
 <form class="editor challenge-editor" onsubmit={submit}>
   <div class="field-grid">
     <label>Name <input required maxlength="80" bind:value={name} /></label>
+    <label>Schedule
+      <select bind:value={schedule}>
+        <option value="fixed">Fixed duration</option>
+        <option value="week">Recurring - calendar week</option>
+        <option value="month">Recurring - calendar month</option>
+        <option value="year">Recurring - calendar year</option>
+        <option value="ongoing">Ongoing - no end date</option>
+      </select>
+    </label>
+    <label>Start date <input required type="date" bind:value={start} /></label>
+    {#if schedule === 'fixed'}
+      <label>Duration (days) <input required type="number" min="1" step="1" bind:value={duration} /></label>
+    {:else if schedule !== 'ongoing'}
+      <label>End date (optional) <input type="date" bind:value={cutoff} /></label>
+    {/if}
   </div>
+  {#if fixedRange}
+    <p class="schedule-summary">{formatRange(fixedRange)} &middot; {duration} {duration === 1 ? 'day' : 'days'}</p>
+  {:else if schedule === 'ongoing'}
+    <p class="journal-key">Progress continues without a reset.</p>
+  {:else if schedule !== 'fixed'}
+    <p class="journal-key">Progress resets {schedule === 'week' ? 'each Monday' : schedule === 'month' ? 'on the first of each month' : 'each January 1'}.</p>
+  {/if}
   <details class="journal-picker" bind:open={advancedOpen}>
     <summary>Advanced settings</summary>
     <div class="field-grid">
@@ -157,11 +195,6 @@
         </select>
       </label>
     {/if}
-    <label>Recurrence
-      <select bind:value={recurrence}>
-        <option value="once">One time / open-ended</option><option value="week">Weekly</option><option value="month">Monthly</option><option value="year">Yearly</option>
-      </select>
-    </label>
     {#if kind === 'abstinence'}
       <label class="inline-field"><input type="checkbox" bind:checked={everyDay} /> Target every eligible day</label>
     {/if}
@@ -176,8 +209,6 @@
     {/if}
 
       <label>Description <textarea rows="2" maxlength="400" bind:value={description}></textarea></label>
-      <label>Start date <input type="date" bind:value={start} /></label>
-      <label>End date (optional) <input type="date" bind:value={end} /></label>
       <label>Visualisation
         <select bind:value={style}>{#each Object.entries(challengeStyles) as [id, label]}<option value={id}>{label}</option>{/each}</select>
       </label>
@@ -186,7 +217,6 @@
       </label>
       <label>Colour <input type="color" bind:value={color} /></label>
     </div>
-  </details>
   <figure class="challenge-preview" style:--challenge-color={color}>
     <figcaption>{challengeStyles[style]} preview</figcaption>
     {#if style === 'bar'}
@@ -202,11 +232,9 @@
     {/if}
   </figure>
   {#if challenge}
-    <p class="journal-key">Recurring rule changes start with the next period. Choosing an end date within the active period applies the new settings to that period. Completed periods retain their original rules.</p>
+    <p class="journal-key">Changing dates applies these settings to the open period. Other recurring edits start next period. Closed periods retain their original rules. Entries outside the new dates stay saved.</p>
   {/if}
-  {#if sourceKind === 'dietary' && choices.some((tracker) => tracker.id === trackerId && !tracker.enabled)}
-    <p class="journal-key">Enable the linked tracker in Settings to add its confirmations on Today.</p>
-  {/if}
+  </details>
   {#if error}<p role="alert">{error}</p>{/if}
   <div class="actions sheet-actions">
     <button class="primary" type="submit" disabled={saving}>{template && !challenge ? 'Start challenge' : 'Save challenge'}</button>
