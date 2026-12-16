@@ -505,14 +505,14 @@ nav a[aria-current='page'] svg { stroke-width: 2.5; }
 .date-line { gap: .25rem; margin-block: 1rem; }
 .date-line > :first-child { margin-right: auto; font-size: 1.05rem; font-weight: 600; color: var(--text); padding-inline: 0; }
 .day-options { margin-block: .75rem; }
-.plant-launch { gap: .55rem; margin-block: .3rem; padding-block: .35rem; border-block: 1px solid var(--line); }
+.plant-launch { gap: .35rem; margin-block: .3rem; padding-block: .35rem; border-block: 1px solid var(--line); }
 .plant-summary { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
 .plant-summary h2 { display: flex; align-items: center; gap: .4rem; }
 .plant-summary svg, .plant-launch .tile-name { color: var(--accent); }
-.plant-summary small { display: block; color: var(--muted); line-height: 1.35; }
+.plant-summary small { font-size: .75rem; display: block; color: var(--muted); line-height: 1.35; }
 .plant-launch .tracker-tile { min-height: 44px; flex: none; }
 .plant-launch .tile-name { font-size: .9rem; text-decoration: underline; text-underline-offset: .15em; }
-.plant-launch .primary { flex: none; }
+.plant-launch .primary { flex: none; padding-inline: .45rem; }
 .day-footer { margin-top: 1rem; }
 .day-footer .actions { gap: 1rem; }
 .day-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
