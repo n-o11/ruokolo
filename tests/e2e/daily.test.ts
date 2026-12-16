@@ -176,7 +176,7 @@ test('persists grouping, favourite order, colour, collapse and disabled state', 
   await expect(sheet(page)).toHaveCount(0);
   await nav(page, 'Today');
   await expect(page.getByRole('article').first()).toHaveAccessibleName('Eggs');
-  await expect(tracker(page, 'Fruit').locator('.tile-icon')).toHaveCSS('color', 'rgb(85, 119, 102)');
+  await expect(tracker(page, 'Fruit').locator('.tile-icon')).toHaveCSS('--tracker-colour', '#557766');
   await page.getByRole('button', { name: 'Personal habits' }).click();
   await expect(tracker(page, 'Fruit')).toBeHidden();
   await page.reload();

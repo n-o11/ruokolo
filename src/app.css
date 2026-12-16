@@ -506,7 +506,7 @@ nav a[aria-current='page'] svg { stroke-width: 2.5; }
 .date-line > :first-child { margin-right: auto; font-size: 1.05rem; font-weight: 600; color: var(--text); padding-inline: 0; }
 .day-options { margin-block: .75rem; }
 .plant-launch { gap: .55rem; margin-block: .3rem; padding-block: .35rem; border-block: 1px solid var(--line); }
-.plant-summary { margin-right: auto; }
+.plant-summary { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
 .plant-summary h2 { display: flex; align-items: center; gap: .4rem; }
 .plant-summary svg, .plant-launch .tile-name { color: var(--accent); }
 .plant-summary small { display: block; color: var(--muted); line-height: 1.35; }
