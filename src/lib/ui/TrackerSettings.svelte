@@ -1,11 +1,11 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { liveQuery } from 'dexie';
-  import { ArrowDown, ArrowUp, Check, ChevronDown, Ellipsis, Plus, Search, Shapes, Star } from './icons';
+  import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, Plus, Search, Shapes, Star } from './icons';
   import { db } from '$lib/data/database';
   import { lockedTrackerInputs, moveGroup, moveTracker, readConfiguration } from '$lib/data/configuration';
   import { plantLogTrackerId } from '$lib/domain/plants';
-  import { trackerGroups } from '$lib/domain/catalogue';
+  import { defaultTrackers, trackerGroups } from '$lib/domain/catalogue';
   import { sortTrackers } from '$lib/domain/daily';
   import type { TrackerDefinition } from '$lib/domain/trackers';
   import TrackerEditor from './TrackerEditor.svelte';
@@ -44,6 +44,15 @@
       error = failure instanceof Error && failure.message.startsWith('This tracker has') ? failure.message :
         'Tracker settings could not be saved. Try again.';
     }
+  }
+
+  function toggleTracker(tracker: TrackerDefinition) {
+    return write(() => db.transaction('rw', db.trackers, db.settings, async () => {
+      const current = await db.trackers.get(tracker.id) ?? tracker;
+      if (current.archived) return;
+      await db.trackers.put({ ...current, enabled: !current.enabled });
+      if (!current.enabled) await db.updatePreferences({ onboardingComplete: true });
+    }));
   }
 
   function update(id: string, patch: Partial<TrackerDefinition>) {
@@ -89,6 +98,8 @@
     return tracker.id !== plantLogTrackerId && (!query || (tracker.name + ' ' + group).toLowerCase().includes(query));
   }
 
+  // Use catalogue order even when a new definition first moves into IndexedDB.
+  const positions = new Map(defaultTrackers.map((tracker, index) => [tracker.id, index]));
   let managed = $derived(config?.trackers.filter((tracker) =>
     tracker.id !== plantLogTrackerId && (tracker.enabled || tracker.archived || !tracker.id.includes(':'))) ?? []);
 </script>
@@ -101,6 +112,50 @@
         <Plus size={17} /> New tracker
       </button>
     </header>
+  </section>
+
+  <section class="settings-section" id="catalogue">
+    <h2>Default tracker catalogue</h2>
+    {#if config}
+    <label class="catalogue-search">
+      <Search size={19} /><span class="sr-only">Search trackers</span>
+      <input type="search" placeholder="Search trackers" bind:value={search} oninput={() => { openModules = {}; }} />
+    </label>
+    {#if query && !trackerGroups.some((group) => config?.trackers.some((tracker) => tracker.id.startsWith(group.id + ':') && matches(tracker, group.name)))}
+      <p>No trackers match your search.</p>
+    {/if}
+    {#each trackerGroups as group (group.id)}
+      {@const Icon = groupIcons[group.id] ?? Shapes}
+      {@const trackers = config.trackers.filter((tracker) => tracker.id.startsWith(group.id + ':') && matches(tracker, group.name))
+        .sort((a, b) => (positions.get(a.id) ?? Infinity) - (positions.get(b.id) ?? Infinity) || a.id.localeCompare(b.id))}
+      {@const expanded = openModules[group.id] ?? Boolean(query)}
+      {#if trackers.length}
+        <details open={expanded} class="catalogue-module">
+          <summary onclick={(event) => {
+            event.preventDefault();
+            openModules[group.id] = !expanded;
+          }}><Icon size={18} /><span>{group.name}</span><small>{trackers.length}</small><ChevronDown size={16} /></summary>
+          {#if group.id === 'travel'}
+            <p class="journal-key">Choose what to record manually. No location access. Compare with sleep, symptoms, food or habits in Insights → Patterns.</p>
+          {/if}
+          <div class="catalogue-grid">
+            {#each trackers as tracker (tracker.id)}
+              {@const ItemIcon = trackerIcon(tracker)}
+              <button type="button" class="catalogue-choice" aria-pressed={tracker.enabled && !tracker.archived} disabled={tracker.archived}
+                onclick={() => toggleTracker(tracker)}>
+                <ItemIcon size={17} /><span>{tracker.name}</span>
+                {#if tracker.archived}<small>Archived</small>{:else}<i class="tracker-switch" aria-hidden="true"></i>{/if}
+              </button>
+            {/each}
+          </div>
+        </details>
+      {/if}
+    {/each}
+    {/if}
+  </section>
+
+  <section class="settings-section" aria-label="Manage trackers">
+    <h2>Manage trackers</h2>
     {#if config}
     {#if !managed.length}<p>Choose trackers from the catalogue to add them to Today.</p>{/if}
     {#each config.groups as group (group.id)}
@@ -152,42 +207,6 @@
       {/if}
     {/each}
     {:else if !error}<p>Loading tracker settings…</p>{/if}
-  </section>
-
-  <section class="settings-section" id="catalogue">
-    <h2>Default tracker catalogue</h2>
-    {#if config}
-    <label class="catalogue-search">
-      <Search size={19} /><span class="sr-only">Search trackers</span>
-      <input type="search" placeholder="Search trackers" bind:value={search} oninput={() => { openModules = {}; }} />
-    </label>
-    {#if query && !trackerGroups.some((group) => config?.trackers.some((tracker) => tracker.id.startsWith(group.id + ':') && matches(tracker, group.name)))}
-      <p>No trackers match your search.</p>
-    {/if}
-    {#each trackerGroups as group (group.id)}
-      {@const Icon = groupIcons[group.id] ?? Shapes}
-      {@const trackers = config.trackers.filter((tracker) => tracker.id.startsWith(group.id + ':') && matches(tracker, group.name))}
-      {@const expanded = openModules[group.id] ?? Boolean(query)}
-      {#if trackers.length}
-        <details open={expanded} class="catalogue-module">
-          <summary onclick={(event) => {
-            event.preventDefault();
-            openModules[group.id] = !expanded;
-          }}><Icon size={18} /><span>{group.name}</span><small>{trackers.length}</small><ChevronDown size={16} /></summary>
-          <div class="catalogue-grid">
-            {#each trackers as tracker (tracker.id)}
-              {@const ItemIcon = trackerIcon(tracker)}
-              <button type="button" class="catalogue-choice" aria-pressed={tracker.enabled && !tracker.archived} disabled={tracker.archived}
-                onclick={() => update(tracker.id, { enabled: !tracker.enabled })}>
-                <ItemIcon size={17} /><span>{tracker.name}</span>
-                {#if tracker.archived}<small>Archived</small>{:else if tracker.enabled}<Check size={16} />{/if}
-              </button>
-            {/each}
-          </div>
-        </details>
-      {/if}
-    {/each}
-    {/if}
   </section>
 
   <section class="settings-section" id="preferences">

@@ -77,6 +77,23 @@
   let canShowOnToday = $derived((sourceKind === 'manual' && kind === 'minimum') || ['habit', 'days', 'abstinence'].includes(kind));
   let PreviewIcon = $derived(style === 'circles' ? challengeSymbolIcons.circle : challengeSymbolIcons[symbol]);
 
+  let simple = $derived(['days', 'abstinence'].includes(kind) || (kind === 'habit' && target === 100));
+  let daily = $derived(kind === 'habit' || (kind === 'abstinence' && everyDay));
+  let enableId = $state('');
+  let sourceTracker = $derived(choices.find(item => item.id === trackerId));
+  let suggestion = $derived(!challenge && sourceKind === 'manual' && name.trim()
+    ? choices.find(item => !item.archived && (' ' + name.trim().toLowerCase() + ' ').includes(' ' + item.name.toLowerCase() + ' ')) : undefined);
+  let countsNo = $derived(kind === 'abstinence' && sourceKind === 'tracker');
+  let frequency = $derived(daily ? 'Every day' : target + (target === 1 ? ' day' : ' days') +
+    (schedule === 'week' ? ' per week' : schedule === 'month' ? ' per month' : schedule === 'year' ? ' per year' : ' in total'));
+
+  function setFrequency(all: boolean) {
+    if (daily === all) return;
+    if (kind === 'abstinence') everyDay = all;
+    else kind = all ? 'habit' : 'days';
+    target = all ? (kind === 'habit' ? 100 : 7) : 3;
+  }
+
   function updateKind() {
     if (sourceKind === 'plants' && kind !== 'unique') sourceKind = 'manual';
     if (sourceKind === 'dietary' && !['habit', 'days', 'abstinence'].includes(kind)) sourceKind = 'manual';
@@ -97,6 +114,7 @@
       if (target === undefined || !Number.isFinite(target) || target < (kind === 'limit' ? 0 : kind === 'habit' ? 1 : Number.EPSILON) || (kind === 'habit' && target > 100)) {
         throw new Error('Enter a valid target.');
       }
+      if (!challenge && simple && !daily && schedule === 'week' && target > 7) throw new Error('Choose up to seven days per week.');
       if (numeric && !unit.trim()) throw new Error('Enter a measurement unit.');
       if ((sourceKind === 'tracker' || sourceKind === 'dietary') && !choices.some(({ id }) => id === trackerId)) {
         throw new Error('Choose a tracker compatible with this rule.');
@@ -119,7 +137,7 @@
       };
       saving = true;
       await saveChallenge(challenge?.id, { name: name.trim(), description: description.trim(), color, style, symbol,
-        showOnToday: canShowOnToday ? showOnToday : undefined }, rules, today);
+        showOnToday: canShowOnToday ? showOnToday : undefined }, rules, today, 'trackerId' in source && source.trackerId === enableId ? enableId : undefined);
       close(true);
     } catch (issue) {
       advancedOpen = true;
@@ -128,18 +146,71 @@
   }
 </script>
 
+{#snippet enableOption()}
+  {#if (sourceKind === 'tracker' || sourceKind === 'dietary') && sourceTracker && !sourceTracker.enabled && !sourceTracker.archived}
+    <label class="inline-field form-wide enable-linked">
+      <input type="checkbox" checked={enableId === trackerId} onchange={event => enableId = event.currentTarget.checked ? trackerId : ''} />
+      Turn on {sourceTracker.name} in my journal when I save
+    </label>
+  {/if}
+{/snippet}
+
 <form class="editor challenge-editor" onsubmit={submit}>
   <div class="field-grid">
     <label>Name <input required maxlength="80" bind:value={name} /></label>
     <label>Schedule
       <select bind:value={schedule}>
-        <option value="fixed">Fixed duration</option>
-        <option value="week">Recurring - calendar week</option>
-        <option value="month">Recurring - calendar month</option>
-        <option value="year">Recurring - calendar year</option>
-        <option value="ongoing">Ongoing - no end date</option>
+        <option value="ongoing">Ongoing · no reset</option>
+        <option value="fixed">Fixed number of days</option>
+        <option value="week">Weekly target</option>
+        <option value="month">Monthly target</option>
+        <option value="year">Yearly target</option>
       </select>
     </label>
+    {#if simple && !advancedOpen}
+      <label>What counts?
+        <select value={sourceKind === 'manual' ? '' : trackerId} onchange={event => {
+          trackerId = event.currentTarget.value;
+          sourceKind = !trackerId ? 'manual' : trackerId.startsWith('abstinence:') ? 'dietary' : 'tracker';
+        }}>
+          <option value="">I’ll log this habit myself</option>
+          {#each choices.filter(item => !item.archived || item.id === trackerId) as item}
+            <option value={item.id}>{item.name} · {kind === 'abstinence' && !item.id.startsWith('abstinence:') ? 'No' : 'Yes'}{item.enabled ? '' : ' (disabled)'}</option>
+          {/each}
+        </select>
+      </label>
+      <p class="journal-key form-wide">
+        {#if sourceKind === 'manual'}Manual check-ins stay in Challenges. Choose a journal tracker to compare this habit in Patterns.
+          {#if suggestion}
+            <button type="button" class="text-button" onclick={() => {
+              if (!suggestion) return;
+              trackerId = suggestion.id;
+              sourceKind = trackerId.startsWith('abstinence:') ? 'dietary' : 'tracker';
+            }}>Link {suggestion.name}</button>
+          {/if}
+        {:else}
+          {countsNo ? 'Choose No for ' + sourceTracker?.name + ' to count the day.' : sourceKind === 'dietary' ? 'Only confirmed days count.' : 'Yes counts toward this challenge.'}
+          {#if sourceTracker?.enabled}Your answer also updates Patterns.{/if}
+        {/if}
+      </p>
+      {@render enableOption()}
+      <div class="form-wide frequency" role="group" aria-label="How often?">
+        <span>How often?</span>
+        <button type="button" aria-pressed={daily} onclick={() => setFrequency(true)}>Every day</button>
+        <button type="button" aria-pressed={!daily} onclick={() => setFrequency(false)}>{schedule === 'week' ? 'Days per week' : schedule === 'month' ? 'Days per month' : schedule === 'year' ? 'Days per year' : 'Set a total'}</button>
+      </div>
+      {#if !daily}
+        <label>{schedule === 'week' ? 'Days per week' : 'Number of days'}
+          <input type="number" bind:value={target} min="1" max={schedule === 'week' ? 7 : undefined} step="1" required />
+        </label>
+      {/if}
+    {:else if !advancedOpen}
+      <p class="journal-key form-wide">{description || challengeKinds[kind]}</p>
+      {@render enableOption()}
+      <label>{kind === 'minimum' ? 'Daily minimum' : kind === 'limit' ? 'Maximum' : kind === 'habit' ? 'Target share of days (%)' : 'Target'}{unit ? ' (' + unit + ')' : ''}
+        <input type="number" bind:value={target} min={kind === 'limit' ? 0 : numeric ? .000001 : 1} step={numeric ? 'any' : '1'} required />
+      </label>
+    {/if}
     <label>Start date <input required type="date" bind:value={start} /></label>
     {#if schedule === 'fixed'}
       <label>Duration (days) <input required type="number" min="1" step="1" bind:value={duration} /></label>
@@ -148,11 +219,11 @@
     {/if}
   </div>
   {#if fixedRange}
-    <p class="schedule-summary">{formatRange(fixedRange)} &middot; {duration} {duration === 1 ? 'day' : 'days'}</p>
+    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}{formatRange(fixedRange)} &middot; {duration} {duration === 1 ? 'day' : 'days'}</p>
   {:else if schedule === 'ongoing'}
-    <p class="journal-key">Progress continues without a reset.</p>
+    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}No end date. Progress adds up without a reset.</p>
   {:else if schedule !== 'fixed'}
-    <p class="journal-key">Progress resets {schedule === 'week' ? 'each Monday' : schedule === 'month' ? 'on the first of each month' : 'each January 1'}.</p>
+    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}A new {schedule} starts {schedule === 'week' ? 'each Monday' : schedule === 'month' ? 'on the first of each month' : 'each January 1'}. Your history stays saved.</p>
   {/if}
   <details class="journal-picker" bind:open={advancedOpen}>
     <summary>Advanced settings</summary>
@@ -195,6 +266,7 @@
         </select>
       </label>
     {/if}
+    {#if advancedOpen}{@render enableOption()}{/if}
     {#if kind === 'abstinence'}
       <label class="inline-field"><input type="checkbox" bind:checked={everyDay} /> Target every eligible day</label>
     {/if}

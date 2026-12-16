@@ -4,11 +4,12 @@ import { open, readFile } from 'node:fs/promises';
 test('downloads a JSON backup, rejects invalid input, and confirms replacement and local deletion', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Skip setup' }).click();
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await page.getByLabel('Day note', { exact: true }).fill('=Synthetic backup note');
   await page.getByRole('button', { name: 'Save day note' }).click();
   await expect(page.getByText('Day note saved.')).toBeVisible();
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Data & backups' }).click();
 
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download JSON backup' }).click();
@@ -42,16 +43,17 @@ test('downloads a JSON backup, rejects invalid input, and confirms replacement a
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Today' }).click();
   await expect(page.getByRole('button', { name: 'Skip setup' })).toBeVisible();
   await page.getByRole('button', { name: 'Skip setup' }).click();
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await expect(page.getByLabel('Day note', { exact: true })).toHaveValue('');
 
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Data & backups' }).click();
   await picker.setInputFiles({ name: 'synthetic.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
   await preview.getByLabel('Type REPLACE to confirm').fill('REPLACE');
   await preview.getByRole('button', { name: 'Replace journal from backup' }).click();
   await expect(page.getByText('Backup restored.', { exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Today' }).click();
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await expect(page.getByLabel('Day note', { exact: true })).toHaveValue('=Synthetic backup note');
 });
 
@@ -70,6 +72,7 @@ test('captures installation guidance and data management in both themes', async 
   await install.scrollIntoViewIfNeeded();
   await shot(page, 'installation');
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('settings/#data-management');
   const data = page.locator('#data-management');
   await data.scrollIntoViewIfNeeded();
   await expect(data.getByRole('heading', { name: 'Data management' })).toBeVisible();
@@ -79,13 +82,13 @@ test('captures installation guidance and data management in both themes', async 
 test('oversized and invalid backups cannot replace the shared journal', async ({ page, context }, testInfo) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Skip setup' }).click();
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await page.getByLabel('Day note', { exact: true }).fill('Synthetic note in two tabs');
   await page.getByRole('button', { name: 'Save day note' }).click();
   await expect(page.getByText('Day note saved.')).toBeVisible();
 
   const second = await context.newPage();
-  await second.goto('settings/');
+  await second.goto('settings/#data-management');
   const picker = second.getByLabel('Choose backup file');
   const path = testInfo.outputPath('oversized-synthetic.json');
   const file = await open(path, 'w');
@@ -97,7 +100,7 @@ test('oversized and invalid backups cannot replace the shared journal', async ({
   await picker.setInputFiles({ name: 'malformed.json', mimeType: 'application/json', buffer: Buffer.from('{') });
   await expect(second.getByRole('alert')).toContainText('not valid JSON');
   await page.reload();
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await expect(page.getByLabel('Day note', { exact: true })).toHaveValue('Synthetic note in two tabs');
 
   await second.getByRole('button', { name: 'Delete local data', exact: true }).click();

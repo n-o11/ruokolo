@@ -1,15 +1,15 @@
-import { bundledPlants, plantLogTrackerId, plantKey, searchPlants, type PlantCategory } from '../domain/plants';
+import { bundledPlants, plantLogTrackerId, lookupKey, plantKey, searchPlants, type PlantCategory } from '../domain/plants';
 import { defaultTrackers } from '../domain/catalogue';
 import type { LocalDate } from '../domain/local-date';
 import { db } from './database';
 
-const categoryTracker: Record<PlantCategory, string> = {
+const categoryTracker: Partial<Record<PlantCategory, string>> = {
   Fruits: 'food:fruit', Vegetables: 'food:vegetables', Legumes: 'food:legumes',
   Grains: 'food:grains', Nuts: 'food:nuts-and-seeds', Seeds: 'food:nuts-and-seeds',
   Herbs: 'food:herbs-and-spices', Spices: 'food:herbs-and-spices'
 };
 
-export function logPlants(date: LocalDate, plantIds: string[], entryId?: string) {
+export function logPlants(date: LocalDate, plantIds: string[], entryId?: string, product = '') {
   return db.transaction('rw', db.trackers, db.logEntries, db.plants, async () => {
     const ids = [...new Set(plantIds)];
     const plants = [...bundledPlants, ...await db.plants.toArray()].filter(({ id }) => ids.includes(id));
@@ -22,25 +22,40 @@ export function logPlants(date: LocalDate, plantIds: string[], entryId?: string)
     const records = await db.logEntries.where('[trackerId+date]').equals([plantLogTrackerId, date]).toArray();
     const existing = records.find(({ id }) => id === entryId);
     if (entryId && !existing) throw new Error('This plant entry was already removed.');
+    // A no-op edit must retain the original product, category links and source order.
+    if (existing?.plantIds?.length === ids.length && ids.every(id => existing.plantIds?.includes(id))) return;
     const seen = new Set(records.filter(({ id, state }) => id !== entryId && state === 'positive')
       .flatMap((record) => record.plantIds ?? []));
     const additions = plants.filter(({ id }) => !seen.has(id));
     if (!additions.length) {
-      if (existing) await db.logEntries.delete(existing.id);
+      if (existing) throw new Error('Already logged for this day. Remove the entry explicitly to clear it.');
       return;
     }
-    const categoryIds = [...new Set(additions.flatMap(({ category, id }) =>
-      id === 'plant:oats' ? [categoryTracker.Grains, 'food:whole-grains'] : [categoryTracker[category]]))];
+    const categoryIds = [...new Set(additions.flatMap(({ category, id }) => {
+      const linked = categoryTracker[category];
+      if (!linked) return [];
+      return id === 'plant:oats' && !lookupKey(product).includes('milk')
+        ? [linked, 'food:whole-grains'] : [linked];
+    }))];
     for (const id of categoryIds) {
       const definition = defaultTrackers.find((tracker) => tracker.id === id);
       if (definition && !await db.trackers.get(id)) await db.trackers.add(definition);
     }
-    await db.logEntries.put({
-      id: existing?.id ?? crypto.randomUUID(), date, trackerId: plantLogTrackerId, state: 'positive',
+    const record = {
+      ...existing,
+      id: existing?.id ?? crypto.randomUUID(), date, trackerId: plantLogTrackerId, state: 'positive' as const,
       createdAt: existing?.createdAt ?? Date.now(),
       plantIds: additions.map(({ id }) => id),
-      food: { name: additions.map(({ name }) => name).join(', '),
+      food: { ...existing?.food, name: product || additions.map(({ name }) => name).join(', '),
         categoryIds }
+    };
+    await db.logEntries.put(record);
+    return () => db.transaction('rw', db.logEntries, async () => {
+      const current = await db.logEntries.get(record.id);
+      if (JSON.stringify(current) !== JSON.stringify(record)) return false;
+      if (existing) await db.logEntries.put(existing);
+      else await db.logEntries.delete(record.id);
+      return true;
     });
   });
 }

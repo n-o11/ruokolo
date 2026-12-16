@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import Dexie from 'dexie';
 import { EatPatternDatabase } from '../../src/lib/data/database';
 import { indexHistory } from '../../src/lib/domain/analytics';
-import { challengePeriods, challengeResult, reviseChallenge, setChallengeStatus, type Challenge, type ChallengeRules, type ManualProgress } from '../../src/lib/domain/challenges';
+import { challengePeriods, challengeResult, lifetimeProgress, ongoingDaily, reviseChallenge, setChallengeStatus, type Challenge, type ChallengeRules, type ManualProgress } from '../../src/lib/domain/challenges';
 import { parseLocalDate } from '../../src/lib/domain/local-date';
 import { bundledPlants, plantDiversity, searchPlants, type Plant } from '../../src/lib/domain/plants';
 import type { DailyObservation, LogEntry } from '../../src/lib/domain/trackers';
@@ -35,6 +35,48 @@ function observation(trackerId: string, rawDate: string, state: DailyObservation
 function first(challenge: Challenge) {
   return [...challengePeriods(challenge.revisions, today)][0];
 }
+
+it('keeps ongoing daily counts across weeks, pauses and retrospective corrections', () => {
+  const challenge = goal({ recurrence: 'once', kind: 'habit', target: 100 });
+  challenge.breaks.push({ start: end, end });
+  const periods = [...challengePeriods(challenge.revisions, today)];
+  expect(periods).toHaveLength(1);
+  expect(ongoingDaily(periods[0])).toBe(true);
+  const records = new Map([start, end, today].map(day =>
+    [day, { date: day, challengeId: challenge.id, state: 'positive' } as ManualProgress]));
+  const read = () => challengeResult(challenge, periods[0], today, empty, records, []);
+  expect(read()).toMatchObject({ total: 2, eligible: 9, covered: 2, status: 'progress' });
+  records.delete(start);
+  expect(read()).toMatchObject({ total: 1, eligible: 9, covered: 1 });
+});
+
+it('preserves weekly totals under target revisions and corrects historical achievements', () => {
+  const challenge = goal({ target: 1 });
+  const rules = challenge.revisions[0].rules;
+  const monday = date('2025-01-06');
+  challenge.revisions.push({ effective: monday, rules: { ...rules, target: 3 } });
+  const records = new Map([start, today].map(day =>
+    [day, { date: day, challengeId: challenge.id, state: 'positive' } as ManualProgress]));
+  const lifetime = () => lifetimeProgress([...challengePeriods(challenge.revisions, today)].map(period => ({
+    period, result: challengeResult(challenge, period, today, empty, records, [])
+  })), rules);
+  expect(lifetime()).toEqual({ total: 2, unit: 'days', weeksReached: 1 });
+  records.delete(start);
+  expect(lifetime()).toEqual({ total: 1, unit: 'day', weeksReached: 0 });
+});
+
+it('combines only compatible weekly quantities in the selected unit', () => {
+  const challenge = goal({ kind: 'quantity', unit: 'ml', target: 500 });
+  const rules = { ...challenge.revisions[0].rules, unit: 'L', target: 2 };
+  challenge.revisions.push({ effective: date('2025-01-06'), rules });
+  const records = new Map([start, today].map(day =>
+    [day, { date: day, challengeId: challenge.id, state: 'positive', amount: 750, unit: 'ml' } as ManualProgress]));
+  const rows = [...challengePeriods(challenge.revisions, today)].map(period => ({
+    period, result: challengeResult(challenge, period, today, empty, records, [])
+  }));
+  expect(lifetimeProgress(rows, rules)).toEqual({ total: 1.5, unit: 'L', weeksReached: 1 });
+  expect(lifetimeProgress(rows, { ...rules, unit: 'km' }).total).toBe(0);
+});
 
 it('splits local weeks across New Year and keeps partial months and leap years', () => {
   const weekly = [...challengePeriods(goal().revisions, today)];

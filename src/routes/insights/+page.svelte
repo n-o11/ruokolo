@@ -1,26 +1,36 @@
 <script lang="ts">
+  import { afterNavigate } from '$app/navigation';
+  import PeriodComparison from '$lib/ui/analytics/PeriodComparison.svelte';
   import { historicalTrackers, summarizeTracker, summarizeGroup, displayNumber } from '$lib/domain/analytics';
-  import { journalGroupName, sortTrackers } from '$lib/domain/daily';
+  import { journalGroupName } from '$lib/domain/daily';
   import { parseLocalDate } from '$lib/domain/local-date';
   import { formatRange, periodLabels, periodRange, previousEquivalent, type DateRange, type Period } from '$lib/domain/periods';
   import Patterns from '$lib/ui/analytics/Patterns.svelte';
   import Trend from '$lib/ui/analytics/Trend.svelte';
   import PlantInsights from '$lib/ui/analytics/PlantInsights.svelte';
   import ValueMetrics from '$lib/ui/analytics/ValueMetrics.svelte';
+  import RecentDays from '$lib/ui/analytics/RecentDays.svelte';
   import InsightCard from '$lib/ui/analytics/InsightCard.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
-  let openTracker = $state<string>();
   import { useJournal } from '$lib/ui/journal.svelte';
 
+  import { plantLogTrackerId } from '$lib/domain/plants';
+
+  let openTracker = $state<string>();
   const journal = useJournal();
   const sections = ['Overview', 'Trends', 'Patterns'] as const;
   let section = $state<(typeof sections)[number]>('Overview');
+  afterNavigate(({ to }) => {
+    if (to?.url.hash === '#patterns') section = 'Patterns';
+  });
+  let companionId = $state('');
   let period = $state<Period>('month');
-    let customFrom = $state('');
+  let customFrom = $state('');
   let customTo = $state('');
+  let filtering = $state(false);
   let groupId = $state('');
   let trackerId = $state('');
-  let options = $derived(journal.data ? historicalTrackers(journal.data.trackers, journal.data.history).sort(sortTrackers) : []);
+  let options = $derived(journal.data ? historicalTrackers(journal.data.trackers, journal.data.history, journal.data.groups) : []);
   let first = $derived(journal.data ? [...journal.data.history.keys()].sort().find((date) => journal.today && date <= journal.today) : undefined);
   let custom = $derived(parseCustom(customFrom, customTo));
   let range = $derived(journal.today ? periodRange(period, journal.today, first, custom) : undefined);
@@ -56,13 +66,17 @@
     <Patterns {history} {today} trackers={journal.data.trackers} firstDate={first} />
   {:else}
   <div class="journal-fields insights-filters">
-    <label class="journal-field">Period
+    <label class="journal-field"><span class="sr-only">Period</span>
       <select bind:value={period}>
         {#each Object.entries(periodLabels) as [key, label] (key)}<option value={key}>{label}</option>{/each}
       </select>
     </label>
+    <button class="text-button" aria-expanded={filtering} onclick={() => filtering = !filtering}>
+      Filter{companionId && previous && section === 'Overview' ? ' · 2' : trackerId ? ' · ' + selected[0]?.name : groupId ? ' · ' + groups.find(group => group.id === groupId)?.name : ''}
+    </button>
+    {#if filtering}
     <label class="journal-field">Tracker group
-      <select bind:value={groupId} onchange={() => { trackerId = ''; }}>
+      <select bind:value={groupId} onchange={() => { trackerId = ''; companionId = ''; }}>
         <option value="">All groups</option>
         {#each groups.filter((group) => options.some(({ groupId }) => groupId === group.id)) as group (group.id)}
           <option value={group.id}>{journalGroupName(group)}</option>
@@ -70,11 +84,22 @@
       </select>
     </label>
     <label class="journal-field">Tracker
-      <select bind:value={trackerId}>
+      <select bind:value={trackerId} onchange={() => companionId = ''}>
         <option value="">All trackers</option>
         {#each inGroup as tracker (tracker.id)}<option value={tracker.id}>{tracker.name}{tracker.archived ? ' (archived)' : ''}</option>{/each}
       </select>
     </label>
+    {#if trackerId && previous && section === 'Overview'}
+      <label class="journal-field">Compare periods with
+        <select bind:value={companionId}>
+          <option value="">Choose another tracker</option>
+          {#each options.filter(option => option.id !== trackerId) as tracker (tracker.id)}
+            <option value={tracker.id}>{tracker.name}{tracker.archived ? ' (archived)' : ''}</option>
+          {/each}
+        </select>
+      </label>
+    {/if}
+    {/if}
   </div>
   {#if period === 'custom'}
     <div class="journal-fields">
@@ -84,9 +109,12 @@
   {/if}
 
   {#if range && selected.length}
-    <p class="journal-key">{formatRange(range)}{previous ? ' · Compared with ' + formatRange(previous) : ''}</p>
+    {#if !companionId || !previous || section !== 'Overview'}<p class="journal-key">{formatRange(range)}</p>{/if}
     {#if section === 'Trends'}
       <Trend {history} {range} {today} trackers={selected} />
+    {:else if companionId && trackerId && previous}
+      <PeriodComparison {history} {range} {previous} {today}
+        trackers={options.filter(item => item.id === trackerId || item.id === companionId)} />
     {:else}
     {#snippet groupsSummary()}
     <div class="insight-groups">
@@ -136,17 +164,8 @@
     {#if !groupId || groupId === 'food' || groupId === 'meals'}<PlantInsights {history} {range} />{/if}
     {/snippet}
     <section class="journal-panel">
-      <h2>Tracker summaries</h2>
-      {#if selected.some(({ kind }) => kind === 'presence')}
-        <div class="insight-days insight-legend" aria-label="Recent day colours">
-          <span data-state="positive"></span> Yes
-          <span data-state="negative"></span> No
-          <span data-state="unknown"></span> Unknown
-          <span data-state="missing"></span> Unrecorded
-        </div>
-      {/if}
       <div class="insight-grid">
-        {#each selected as tracker (tracker.id)}
+        {#each selected.filter(item => trackerId || item.id !== plantLogTrackerId) as tracker (tracker.id)}
           <InsightCard {tracker} {history} {range} {today} open={() => { openTracker = tracker.id; }} />
         {/each}
       </div>
@@ -155,10 +174,15 @@
       {@const stats = summarizeTracker(history, detail, range, today)}
       {@const baseline = previous ? summarizeTracker(history, detail, previous, today) : undefined}
       <Sheet title={detail.name} close={() => { openTracker = undefined; }}>
-        <p class="coverage">{stats.observed} / {stats.days} days recorded · {stats.events} individual entries</p>
+        {#if detail.id === 'lifestyle:water-intake'}
+          <p>Drank enough? {stats.enoughWater} Yes · {stats.notEnoughWater} No</p>
+          <p class="journal-key">Only amounts you entered count toward the average.</p>
+        {/if}
+        <p class="coverage">{stats.observed} / {stats.days} {detail.id === 'lifestyle:water-intake' ? 'days with intake records' : 'days recorded'} · {stats.events} individual entries</p>
+        <RecentDays tracker={detail} {history} {range} {today} />
         <dl class="state-counts">
           <div><dt>{detail.id.startsWith('abstinence:') ? 'Confirmed' : detail.kind === 'presence' ? 'Yes' : 'With a value'}</dt><dd>{stats.positive - stats.unmeasured}</dd></div>
-          {#if stats.unmeasured}<div><dt>Completed without measuring</dt><dd>{stats.unmeasured}</dd></div>{/if}
+          {#if stats.unmeasured}<div><dt>Earlier check-ins without amounts</dt><dd>{stats.unmeasured}</dd></div>{/if}
           {#if detail.kind === 'presence'}<div><dt>No</dt><dd>{stats.negative}</dd></div>{/if}
           <div><dt>Unknown</dt><dd>{stats.unknown - stats.incomplete}</dd></div>
           {#if stats.incomplete}<div><dt>Needs a value</dt><dd>{stats.incomplete}</dd></div>{/if}
@@ -175,12 +199,15 @@
         <ValueMetrics values={stats.values} />
         {#if baseline}
           <details class="journal-picker comparison">
-            <summary>Previous equivalent period</summary>
-            <p>{baseline.positive} {detail.kind === 'presence' ? 'Yes' : 'with a value'}{#if detail.kind === 'presence'} · {baseline.negative} No{/if} · {baseline.unknown - baseline.incomplete} Unknown · {baseline.missing} Not recorded{#if baseline.incomplete} · {baseline.incomplete} need a value{/if}</p>
+            <summary>Previous period</summary>
+            <p>{previous ? formatRange(previous) : ''}</p>
+            <p>{baseline.positive - baseline.unmeasured} {detail.kind === 'presence' ? 'Yes' : 'with a value'}{#if detail.kind === 'presence'} · {baseline.negative} No{/if} · {baseline.unknown - baseline.incomplete} Unknown · {baseline.missing} Not recorded{#if baseline.incomplete} · {baseline.incomplete} need a value{/if}</p>
             <p>{baseline.observed}/{baseline.days} days recorded · {baseline.events} recorded events</p>
+            {#if detail.id === 'lifestyle:water-intake'}<p>Drank enough? {baseline.enoughWater} Yes · {baseline.notEnoughWater} No</p>{/if}
             <ValueMetrics values={baseline.values} compact />
           </details>
         {/if}
+        <p class="journal-key">These counts use your entries. Food comparisons can also use the ingredients you logged.</p>
       </Sheet>
     {/if}
     {@render plantsSummary()}
@@ -188,7 +215,7 @@
       <details class="journal-panel"><summary>Group statistics</summary>{@render groupsSummary()}</details>
     {/if}
     {/if}
-    <p class="journal-key">Recorded days count explicit observations and events. Dietary results also use logged food and ingredient evidence. Daily and event measurements are reported separately.</p>
+
   {:else if period === 'custom' && !range}
     <p>Choose an ordered date range that starts today or earlier.</p>
   {:else}

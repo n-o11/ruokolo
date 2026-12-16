@@ -1,21 +1,27 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { plantLogTrackerId } from '$lib/domain/plants';
+  import { completedDays, ongoingDaily } from '$lib/domain/challenges';
+  import type { DayChallenge } from '$lib/data/challenges';
   import type { LocalDate } from '$lib/domain/local-date';
   import { allowsEvents, ingredientOptions, isFoodTracker, type assessAbstinence } from '$lib/domain/daily';
   import { observationLabels, observationState, type DailyObservation, type LogEntry, type Observation, type TrackerDefinition } from '$lib/domain/trackers';
-  import { changeEvent, changeObservation, updateObservation, type Undo } from '$lib/data/logging';
+  import { answerWater, answerPresence, changeEvent, changeObservation, ReviewEntry, updateObservation, type Undo } from '$lib/data/logging';
   import QuickPlantLog from './QuickPlantLog.svelte';
   import ObservationEditor from './ObservationEditor.svelte';
   import Sheet from './Sheet.svelte';
   import PrimaryTrackerInput from './PrimaryTrackerInput.svelte';
-  import { hydrationGoal, acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
-  import { Check, Ellipsis, Minus, Plus } from './icons';
+  import { acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
+  import AnswerPair from './AnswerPair.svelte';
+  import { formatDate } from '$lib/domain/periods';
+  import { Flag, Minus, Plus } from './icons';
   import { stateIcons, trackerIcon } from './icons';
 
-  let { tracker, date, observation, events, linkedEvents, assessment, sourceNames, mutate, undo, undoLast, advanced = false, initialOpen = false }: {
+  let { tracker, date, waterEnough, observation, events, linkedEvents, assessment, sourceNames, progress = [], mutate, undo, undoLast, advanced = false, initialOpen = false }: {
     tracker: TrackerDefinition;
+    progress?: DayChallenge[];
     date: LocalDate;
+    waterEnough?: boolean;
     observation?: DailyObservation;
     events: LogEntry[];
     linkedEvents: LogEntry[];
@@ -31,19 +37,22 @@
   const stateId = $props.id();
   let plantBatch = $derived(tracker.id === plantLogTrackerId);
   let editor = $state<string>();
+  let review = $state('');
   let open = $state(untrack(() => initialOpen));
   let dailyState = $derived(observationState(observation));
   let positiveEvents = $derived(linkedEvents.length > 0 || events.some((event) => event.state === 'positive'));
   let presence = $derived(acceptsPresence(tracker));
   let incomplete = $derived(needsValue(tracker, observation));
   let shownState = $derived(incomplete ? 'unknown' : !presence ? dailyState : assessment?.status === 'contradicted' ? 'negative' : assessment?.status === 'uncertain' ? 'unknown' :
-    positiveEvents ? 'positive' : dailyState);
+    positiveEvents ? 'positive' : dailyState !== 'missing' ? dailyState :
+    events.some(event => event.state === 'unknown') ? 'unknown' : events.some(event => event.state === 'negative') ? 'negative' : 'missing');
+  let conflict = $derived(!assessment && presence && (positiveEvents || dailyState === 'positive') &&
+    (dailyState === 'negative' || events.some(event => event.state === 'negative')));
   let label = $derived(recordedLabel(tracker, observation));
-  let waterCheck = $derived(tracker.id === 'lifestyle:water-intake' && dailyState === 'missing');
-  let canQuickLog = $derived(presence && !plantBatch && !positiveEvents && (dailyState === 'missing' || (!advanced && dailyState !== 'positive')));
+  let water = $derived(tracker.id === 'lifestyle:water-intake');
   let Icon = $derived(trackerIcon(tracker));
   let symptom = $derived(tracker.groupId === 'symptoms' || tracker.id.startsWith('symptoms:'));
-  let StateIcon = $derived(!advanced && !symptom && shownState === 'positive' ? Check : stateIcons[shownState]);
+  let StateIcon = $derived(stateIcons[shownState]);
   let measurement = $derived(numericInput(tracker, observation));
   let stepper = $derived(tracker.kind === 'count' || tracker.kind === 'quantity' || tracker.kind === 'duration');
   let amount = $derived(measurement?.amount);
@@ -67,13 +76,23 @@
     open = true;
   }
 
-  function quickLog() {
-    if (waterCheck) {
-      void mutate(() => updateObservation(tracker.id, date, current => current ?? {
-        state: 'positive', value: { kind: 'text', text: hydrationGoal }
-      }), hydrationGoal);
-    } else if (canQuickLog) setState('positive');
-    else showDetails();
+  function hydration(value: 'positive' | 'negative') {
+    const yes = value === 'positive';
+    void mutate(() => answerWater(date, yes),
+      'Enough water? ' + (waterEnough === yes ? 'Cleared' : yes ? 'Yes' : 'No') + ' · ' + formatDate(date));
+  }
+
+  async function answer(value: 'positive' | 'negative') {
+    const selected = date;
+    const label = value === dailyState ? 'cleared' : value === 'positive' ? 'Yes' : 'No';
+    await mutate(async () => {
+      try {
+        return (await answerPresence(tracker.id, selected, value)).undo;
+      } catch (issue) {
+        if (issue instanceof ReviewEntry) { review = issue.message; showDetails(); }
+        throw issue;
+      }
+    }, tracker.name + ' · ' + label + ' · ' + formatDate(selected));
   }
 
   function adjust(direction: 1 | -1) {
@@ -150,25 +169,47 @@
   }
 </script>
 
-<article class="tracker-tile" class:simple-tile={!advanced} class:symptom-tile={symptom} aria-label={tracker.name} data-observation={shownState}>
-  <button class="tile-main" type="button" aria-label={waterCheck ? "Complete water goal" : canQuickLog ? 'Yes: ' + tracker.name : 'Open ' + tracker.name + ' details'}
-    aria-describedby={visibleValue ? stateId + ' ' + stateId + '-value' : stateId} onclick={quickLog}>
-    <span class="tile-icon" style:color={tracker.color}><Icon size={21} strokeWidth={1.7} /></span>
-    <strong>{tracker.name.replaceAll('/', '/\u200b')}</strong>
-    <span class="tile-state" id={stateId} aria-hidden={!presence && Boolean(visibleValue)}>
-      <StateIcon size={14} aria-hidden="true" />
-      {presence || shownState !== 'positive' ? observationLabels[shownState] : 'Recorded'}
-    </span>
-    {#if waterCheck}<span class="tile-value water-action"><Check size={15} />Complete goal</span>{/if}
-    {#if visibleValue}<span class="tile-value" id={stateId + '-value'}>{visibleValue}</span>{/if}
-    {#if assessment?.status === 'contradicted' || assessment?.status === 'uncertain'}
-      <span class="tile-value">{assessment.status === 'contradicted' ? 'Conflicting records' : 'Unconfirmed'}</span>
+<article class="tracker-tile" class:simple-tile={!advanced} class:symptom-tile={symptom} aria-label={tracker.name} data-observation={conflict ? 'conflict' : shownState}>
+  <button class="tile-name" type="button" aria-label={water ? 'Open Water intake details' : 'Details for ' + tracker.name} onclick={showDetails}>
+    {#if !plantBatch}<span class="tile-icon" style:--tracker-colour={tracker.color}><Icon size={20} strokeWidth={1.7} /></span>{/if}
+    <span class="tracker-copy">
+    <strong>{plantBatch ? 'Entries' : tracker.name}</strong>
+    {#if water}
+      <small id={stateId}>Drank enough?{#if amount !== undefined} · <span>{compactValue}</span>{:else if dailyState === 'unknown'} · Amount unknown{:else if label} · Earlier check-in{/if}</small>
+    {:else if presence && !plantBatch}
+      <small id={stateId} class:conflict={conflict || assessment?.status === 'contradicted'}>
+        {#if conflict}± Conflicting evidence
+        {:else if assessment?.status === 'contradicted'}Conflicting records
+        {:else if assessment?.status === 'uncertain'}Unconfirmed
+        {:else if shownState === 'unknown'}Unknown
+        {:else if shownState === 'missing'}<span class="sr-only">Unrecorded</span>
+        {:else if visibleValue}{visibleValue}
+        {:else if positiveEvents}From journal entries{/if}
+      </small>
     {/if}
+    {#if progress.length}
+      {@const item = progress[0]}
+      <small class="linked-progress"><Flag size={13} /> {item.name} · {ongoingDaily(item.period) ? completedDays(item.total) : item.total + ' of ' + item.target}{progress.length > 1 ? ' · +' + (progress.length - 1) : ''}</small>
+      {#if !ongoingDaily(item.period)}
+        <span class="progress-track"><span style:width={Math.min(100, 100 * item.total / Math.max(1, item.target)) + '%'}></span></span>
+      {/if}
+    {/if}
+    </span>
   </button>
-  {#if waterCheck}
-    <button class="icon-button tile-menu" type="button" aria-label="Open Water intake details" title="Measure intake" onclick={showDetails}><Ellipsis size={19} /></button>
-  {:else}
-    <button class="icon-button tile-menu" type="button" aria-label={'Details for ' + tracker.name} onclick={showDetails}><Ellipsis size={19} /></button>
+  {#if water}
+    <AnswerPair name="Drank enough water" state={waterEnough === undefined ? undefined : waterEnough ? 'positive' : 'negative'} answer={hydration} describedBy={stateId} />
+  {:else if !plantBatch && presence}
+    <AnswerPair name={tracker.name} state={conflict || assessment?.status === 'contradicted' ? undefined : shownState}
+      {answer} describedBy={stateId} />
+  {:else if !plantBatch}
+    <button class="tile-main" type="button" aria-label={'Open ' + tracker.name + ' details'}
+      aria-describedby={stateId} onclick={showDetails}>
+      <span class="tile-state" id={stateId}>
+        {#if visibleValue}<span class="tile-value">{visibleValue}</span>
+        {:else if !presence && shownState === 'missing'}<Plus size={16}/>Log
+        {:else}<StateIcon size={16}/>{presence || shownState !== 'positive' ? observationLabels[shownState] : 'Recorded'}{/if}
+      </span>
+    </button>
   {/if}
   {#if advanced && stepper && !tracker.simpleWater && Boolean(unit) && (tracker.id !== 'lifestyle:water-intake' || ['l', 'ml'].includes(unit.toLowerCase()))}
     <div class="tile-steps">
@@ -181,7 +222,11 @@
 </article>
 
 {#if open}
-<Sheet title={tracker.name} close={() => { open = false; editor = undefined; }}>
+<Sheet title={tracker.name} close={() => { open = false; review = ''; editor = undefined; }}>
+  {#if review}<p role="status">{review}</p>{/if}
+  {#if water}
+    <p class="journal-key">The amount is optional. It doesn’t change your answer to “Drank enough?” Only measured amounts count toward water targets.</p>
+  {/if}
   {#if !plantBatch && !presence}
     {#if incomplete}<p class="log-detail">This earlier entry needs a value. Choose a value or update its status.</p>{/if}
     {#if !editor}
@@ -222,7 +267,7 @@
   {#if observation && (detail(observation) || (observation.note && observation.note !== detail(observation)))}
     <p class="log-detail">{[detail(observation), observation.note === detail(observation) ? undefined : observation.note].filter(Boolean).join(' · ')}</p>
   {/if}
-  {#if positiveEvents && observation && observation.state !== 'positive'}
+  {#if conflict || (positiveEvents && observation && observation.state !== 'positive')}
     <p class="log-detail">The daily state and recorded events differ. Edit the daily state or the events below.</p>
   {/if}
   {#if linkedEvents.length}

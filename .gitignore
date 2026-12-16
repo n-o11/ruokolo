@@ -20,3 +20,10 @@ Thumbs.db
 # Local release reviews
 /docs/v*-implementation.md
 /docs/screenshots/v*/
+
+# Internal product and acceptance materials
+/PRODUCT-VISION.md
+/docs/challenges-proposal/
+/docs/ux-v0.9.2/
+/scripts/capture-journal.mjs
+/scripts/verify-ux.mjs

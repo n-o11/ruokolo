@@ -5,14 +5,15 @@ import baseline from './v090.json';
 import { collectBackup, restoreBackup } from '../../src/lib/data/backup';
 import { db } from '../../src/lib/data/database';
 import { readConfiguration } from '../../src/lib/data/configuration';
-import { changeEvent, changeObservation } from '../../src/lib/data/logging';
-import { deleteChallenge, saveChallenge, toggleDaily } from '../../src/lib/data/challenges';
+import { answerWater, answerPresence, changeEvent, changeObservation, ReviewEntry } from '../../src/lib/data/logging';
+import { deleteChallenge, readDayChallenges, saveChallenge, toggleDaily } from '../../src/lib/data/challenges';
 import { readJournal } from '../../src/lib/data/journal';
 import { challengePeriods, challengeResult, reviseChallenge } from '../../src/lib/domain/challenges';
 import { validateBackup } from '../../src/lib/domain/backup';
 import { parseLocalDate } from '../../src/lib/domain/local-date';
 import { templates, templateRules } from '../../src/lib/domain/templates';
 import { hydrationGoal } from '../../src/lib/domain/tracker-input';
+import { periodAnswers } from '../../src/lib/domain/patterns';
 import { insightSummary } from '../../src/lib/domain/insight-presentation';
 
 const date = parseLocalDate('2025-01-08');
@@ -143,4 +144,82 @@ it('does not defer schedule corrections or create revisions for equivalent edito
   const fixed = { ...weekly, recurrence: 'once' as const, end: parseLocalDate('2026-12-18') };
   expect(reviseChallenge(revisions, fixed, start)).toEqual([{ effective: start, rules: fixed }]);
   expect(reviseChallenge(revisions, { ...weekly, recurrence: 'once' }, start)).toHaveLength(1);
+});
+
+it('offers travel without rewriting an older journal and restores travel answers and saved patterns', async () => {
+  const travel = (await readConfiguration()).trackers.filter(row => row.groupId === 'travel');
+  expect(travel).toHaveLength(7);
+  expect((await collectBackup()).data).toEqual(baseline.data);
+  const tracker = travel[0];
+  await db.trackers.put({ ...tracker, enabled: true });
+  await answerPresence(tracker.id, tomorrow, 'negative');
+  await db.patterns.put({
+    id: 'travel-pattern', name: 'Travel and yoga', offset: 1, period: 'days30', compareOffsets: false,
+    first: { trackerId: tracker.id, criterion: { kind: 'presence' } },
+    outcome: { trackerId: yoga, criterion: { kind: 'presence' } }
+  });
+  const backup = JSON.parse(JSON.stringify(await collectBackup()));
+  await restoreBackup(baseline);
+  await restoreBackup(backup);
+  expect((await collectBackup()).data).toEqual(backup.data);
+});
+
+it('quick corrections preserve notes, reject stale undo and protect detailed evidence', async () => {
+  await changeObservation(yoga, tomorrow, { state: 'unknown', note: 'Keep me' });
+  const { undo } = await answerPresence(yoga, tomorrow, 'negative');
+  expect(await db.getDailyObservation(yoga, tomorrow)).toMatchObject({ state: 'negative', note: 'Keep me' });
+  await expect(answerPresence(yoga, tomorrow, 'negative')).rejects.toThrow(ReviewEntry);
+  await answerPresence(yoga, tomorrow, 'positive');
+  expect(await undo()).toBe(false);
+  await changeObservation(yoga, tomorrow, { ...yes, value: { kind: 'number', amount: 20, unit: 'min' } });
+  await expect(answerPresence(yoga, tomorrow, 'negative')).rejects.toThrow(ReviewEntry);
+  await changeObservation(yoga, tomorrow, { state: 'negative' });
+  await changeEvent('session', { ...yes, id: 'session', trackerId: yoga, date: tomorrow });
+  await expect(answerPresence(yoga, tomorrow, 'negative')).rejects.toThrow(ReviewEntry);
+  const period = [...challengePeriods(goal.revisions, tomorrow)][0];
+  const result = challengeResult(goal, period, tomorrow, (await readJournal()).history, new Map(), []);
+  const journal = await readJournal();
+  const answers = periodAnswers(journal.history, journal.trackers.find(t => t.id === yoga)!, { start: tomorrow, end: tomorrow }, tomorrow);
+  expect(answers.counts).toEqual({ positive: 0, negative: 0, unknown: 0, conflict: 1, missing: 0 });
+  expect(result.cells.find(cell => cell.date === tomorrow)).toMatchObject({ state: 'unknown', achieved: false });
+});
+
+it('checks off a previous manual habit exactly once and guards Undo against a later edit', async () => {
+  await saveChallenge(undefined, { ...metadata, name: 'Stretch', showOnToday: true },
+    { start: date, source: { kind: 'manual' }, kind: 'habit', recurrence: 'week', target: 100 }, date);
+  const row = async () => (await readDayChallenges(date, tomorrow)).find(item => item.name === 'Stretch')!;
+  const id = (await row()).challenge.id;
+  const undo = await toggleDaily(id, date, tomorrow);
+  expect(await row()).toMatchObject({ total: 1, done: true });
+  expect(await db.challengeProgress.get([id, tomorrow])).toBeUndefined();
+  expect(await undo()).toBe(true);
+  expect((await row()).total).toBe(0);
+  const stale = await toggleDaily(id, date, tomorrow);
+  await db.challengeProgress.put({ challengeId: id, date, state: 'unknown' });
+  expect(await stale()).toBe(false);
+  expect((await row()).record?.state).toBe('unknown');
+});
+
+it('keeps the water answer separate through measurement, backup, undo and later corrections', async () => {
+  const undo = await answerWater(tomorrow, false);
+  expect(await db.getDailyObservation(water, tomorrow)).toBeUndefined();
+  await changeObservation(water, tomorrow, { ...yes, value: { kind: 'number', amount: 0, measure: 'quantity', unit: 'L' } });
+  await db.updateDay(tomorrow, { note: 'Retain this note', reviewed: true });
+  await db.patterns.put({ id: 'measured', name: 'Yoga and measured water', period: 'days30', offset: 0,
+    first: { trackerId: yoga, criterion: { kind: 'presence' } }, outcome: { trackerId: water, criterion: { kind: 'auto' } }, compareOffsets: false });
+  const backup = JSON.parse(JSON.stringify(await collectBackup()));
+  await restoreBackup(baseline);
+  await restoreBackup(backup);
+  expect((await collectBackup()).data).toEqual(backup.data);
+  const journal = await readJournal();
+  const summary = insightSummary(journal.history, journal.trackers.find(t => t.id === water)!, { start: tomorrow, end: tomorrow }, tomorrow);
+  expect(summary.stats).toMatchObject({ notEnoughWater: 1, enoughWater: 0 });
+  expect(summary.series).toMatchObject({ average: 0, samples: 1 });
+  expect(await undo()).toBe(true);
+  expect((await db.days.get(tomorrow))?.waterEnough).toBeUndefined();
+  expect(await db.days.get(tomorrow)).toMatchObject({ note: 'Retain this note', reviewed: true });
+  const stale = await answerWater(tomorrow, true);
+  await answerWater(tomorrow, false);
+  expect(await stale()).toBe(false);
+  expect(await db.getDailyObservation(water, tomorrow)).toMatchObject({ value: { amount: 0 } });
 });

@@ -72,7 +72,12 @@ export function insightSummary(history: History, tracker: TrackerDefinition, ran
     if (stats.unmeasured) {
       if (!series) headline = String(stats.unmeasured);
       caption = (series ? 'Measured average \u00b7 ' + stats.unmeasured + ' ' : '') +
-        (stats.unmeasured === 1 ? 'check-off without quantity' : 'check-offs without quantities');
+        (stats.unmeasured === 1 ? 'earlier check-in without an amount' : 'earlier check-ins without amounts');
+    }
+    if (stats.enoughWater || stats.notEnoughWater) {
+      const answers = 'Enough water? ' + stats.enoughWater + ' Yes · ' + stats.notEnoughWater + ' No';
+      if (series || stats.unmeasured) caption += ' · ' + answers;
+      else { headline = answers; caption = 'No amounts entered'; }
     }
   } else if (tracker.kind === 'notes') {
     caption = count === 1 ? 'day with text' : 'days with text';

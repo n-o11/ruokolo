@@ -16,8 +16,7 @@ async function waitForShell(page: Page) {
 
 async function startJournal(page: Page) {
   await page.getByRole('button', { name: 'Skip setup' }).click();
-  await expect(page.getByRole('button', { name: 'Add tracker', exact: true })).toBeVisible();
-  await page.locator('.day-notes summary').click();
+  await expect(page.getByRole('button', { name: 'Day options', exact: true })).toBeVisible();
 }
 
 test('manifest and all icons resolve within the installed application scope', async ({ page, request }) => {
@@ -66,13 +65,26 @@ test('first offline visits, route reloads and journal edits use only the app she
   }
   await offline.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Today' }).click();
   await expect(offline.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
-  await offline.locator('.day-notes summary').click();
+  await offline.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await offline.getByLabel('Day note', { exact: true }).fill('Offline synthetic entry');
   await offline.getByRole('button', { name: 'Save day note' }).click();
   await expect(offline.getByText('Day note saved.')).toBeVisible();
   await offline.reload();
-  await offline.locator('.day-notes summary').click();
+  await offline.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await expect(offline.getByLabel('Day note', { exact: true })).toHaveValue('Offline synthetic entry');
+  await offline.getByRole('link', { name: 'Settings', exact: true }).click();
+  await offline.getByLabel('Show plant logging').check();
+  await offline.getByRole('link', { name: 'Today', exact: true }).click();
+  await offline.getByRole('button', { name: 'Add plants' }).click();
+  const search = offline.getByRole('searchbox', { name: 'Search plants' });
+  await search.fill('Maracuja');
+  await offline.getByRole('button', { name: 'Add plant Passion fruit' }).click();
+  await expect(search).toHaveValue('');
+  await search.fill('avocados');
+  await offline.getByRole('button', { name: 'Add plant Avocado' }).click();
+  await expect(search).toHaveValue('');
+  await offline.reload();
+  await expect(offline.getByText('2 logged')).toBeVisible();
   const snapshot = await offline.evaluate(async (scope) => {
     const owned = 'eatpattern-shell:' + encodeURIComponent(scope) + ':';
     const keys = await caches.keys();
@@ -143,7 +155,7 @@ test('a waiting update leaves a draft alone, reloads by choice and preserves sto
     await page.close();
     page = controlled;
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    await page.locator('.day-notes summary').click();
+    await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
     await page.getByLabel('Day note', { exact: true }).fill('Unsubmitted synthetic draft');
     await page.evaluate(async () => {
       await caches.open('other-synthetic-application');
@@ -161,7 +173,7 @@ test('a waiting update leaves a draft alone, reloads by choice and preserves sto
       page.waitForNavigation(),
       page.getByRole('button', { name: 'Reload and update' }).click()
     ]);
-    await page.locator('.day-notes summary').click();
+    await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
     await expect(page.getByLabel('Day note', { exact: true })).toHaveValue('Unsubmitted synthetic draft');
     await expect(page.getByRole('link', { name: 'Ruokolo', exact: true })).toBeVisible();
     const manifest = await (await page.request.get(new URL('manifest.webmanifest', url).href)).json();
@@ -176,7 +188,7 @@ test('a waiting update leaves a draft alone, reloads by choice and preserves sto
       await navigator.serviceWorker.register('/foreign-worker.js', { scope });
     }, url);
     await page.waitForFunction(async (scope) => (await navigator.serviceWorker.getRegistration(scope))?.active?.scriptURL.endsWith('/foreign-worker.js'), url);
-    await page.goto(new URL('settings/', url).href);
+    await page.goto(new URL('settings/#install', url).href);
     await expect(page.getByText('Another service worker controls this app path.', { exact: false })).toBeVisible();
     expect(await page.evaluate(async (scope) => (await navigator.serviceWorker.getRegistration(scope))?.active?.scriptURL, url)).toContain('/foreign-worker.js');
   } finally {

@@ -72,7 +72,7 @@
   }
 </script>
 
-<form class="editor" onsubmit={submit}>
+<form class="editor tracker-editor" onsubmit={submit}>
   <div class="field-grid">
     <label>Name <input required maxlength="80" bind:value={name} /></label>
     <label>Group

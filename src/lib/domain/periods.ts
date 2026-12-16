@@ -68,7 +68,7 @@ export function previousEquivalent(range: DateRange): DateRange | undefined {
 }
 
 export function formatDate(date: LocalDate, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' }) {
-  return new Intl.DateTimeFormat('en', { ...options, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
+  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(new Date(date + 'T00:00:00Z'));
 }
 
 export function formatRange(range: DateRange) {

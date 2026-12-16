@@ -8,8 +8,7 @@
   import { parseLocalDate, type LocalDate } from '$lib/domain/local-date';
   import { plantLogTrackerId } from '$lib/domain/plants';
   import { formatDate, formatRange } from '$lib/domain/periods';
-  import { comparisonLabels, patternDescription, patternFinding } from '$lib/domain/pattern-presentation';
-  import { measurementUnit } from '$lib/domain/tracker-input';
+  import { groupNames, groupSummary, valueText, patternDescription, descriptiveFinding } from '$lib/domain/pattern-presentation';
   import type { TrackerDefinition } from '$lib/domain/trackers';
   import PatternCriterion from './PatternCriterion.svelte';
 
@@ -86,11 +85,7 @@
   function initialCriterion(id: string): Criterion {
     const tracker = choices.find((item) => item.id === id);
     if (!tracker) return { kind: 'presence' };
-    switch (patternInput(tracker)) {
-      case 'threshold': return { kind: 'threshold', operator: 'atLeast', value: NaN, unit: measurementUnit(tracker) || [...(recordedUnits.get(id) ?? [])][0] || '' };
-      case 'levels': return { kind: 'levels', levels: [] };
-      default: return { kind: 'presence' };
-    }
+    return patternInput(tracker) === 'presence' ? { kind: 'presence' } : { kind: 'auto' };
   }
 
   async function open(pattern: SavedPattern, rename = false) {
@@ -147,9 +142,9 @@
 </script>
 
 <section class="journal-panel pattern-panel" aria-labelledby="pattern-config">
-  <h2 id="pattern-config" tabindex="-1" bind:this={editorHeading}>{editing ? 'Edit saved pattern' : 'Explore a pattern'}</h2>
+  <h2 class:sr-only={!editing} id="pattern-config" tabindex="-1" bind:this={editorHeading}>{editing ? 'Edit saved pattern' : 'Explore a pattern'}</h2>
   <div class="journal-fields">
-    <label class="journal-field">Explore
+    <label class="journal-field">Compare
       <select value={firstId} onchange={(event) => {
         firstId = event.currentTarget.value;
         firstCriterion = initialCriterion(firstId);
@@ -160,7 +155,7 @@
         {/each}
       </select>
     </label>
-    <label class="journal-field">In connection with
+    <label class="journal-field">With
       <select value={outcomeId} onchange={(event) => {
         outcomeId = event.currentTarget.value;
         outcomeCriterion = initialCriterion(outcomeId);
@@ -172,8 +167,6 @@
       </select>
     </label>
   </div>
-  {#if first}<PatternCriterion tracker={first} side="first" historicalUnits={[...(recordedUnits.get(first.id) ?? [])]} bind:criterion={firstCriterion} />{/if}
-  {#if outcome}<PatternCriterion tracker={outcome} side="outcome" historicalUnits={[...(recordedUnits.get(outcome.id) ?? [])]} bind:criterion={outcomeCriterion} />{/if}
   <div class="journal-fields">
     <label class="journal-field">When?
       <select bind:value={offset}>{#each offsets as days}<option value={days}>{offsetLabels[days]}</option>{/each}</select>
@@ -189,40 +182,67 @@
     {/if}
   </div>
   <details class="journal-picker">
-    <summary>More options</summary>
+    <summary>Advanced comparison</summary>
+    {#if first}<PatternCriterion tracker={first} side="first" historicalUnits={[...(recordedUnits.get(first.id) ?? [])]} bind:criterion={firstCriterion} />{/if}
+    {#if outcome}<PatternCriterion tracker={outcome} side="outcome" historicalUnits={[...(recordedUnits.get(outcome.id) ?? [])]} bind:criterion={outcomeCriterion} />{/if}
     <label class="inline-field"><input type="checkbox" bind:checked={includeHistory} /> Include historical trackers</label>
-    <label class="inline-field"><input type="checkbox" bind:checked={compareOffsets} /> Compare all time offsets</label>
+    <label class="inline-field"><input type="checkbox" bind:checked={compareOffsets} /> Compare all four timings</label>
   </details>
   {#if !result && first && outcome}
-    <p class="journal-key">{range ? 'Choose a threshold or at least one rating where shown.' : 'Enter a valid observation period.'}</p>
+    <p class="journal-key">{range ? 'Finish choosing your cutoff or ratings in Advanced comparison.' : 'Check your start and end dates.'}</p>
   {/if}
 </section>
 
 {#if result && first && outcome && range}
   {@const firstLabel = patternDescription(first, firstCriterion)}
   {@const outcomeLabel = patternDescription(outcome, outcomeCriterion)}
-  {@const groupLabels = comparisonLabels(first, firstCriterion, offset)}
+  {@const groupLabels = groupNames(first, firstCriterion, offset, result)}
   <section class="journal-panel pattern-results" aria-labelledby="pattern-results">
-    <h2 id="pattern-results">{outcomeLabel}</h2>
-    <p class="journal-key">{firstLabel} · {offsetLabels[offset]}</p>
+    <div class="pattern-heading">
+      <h2 id="pattern-results">{outcomeLabel}</h2>
+      <span class="journal-key">{firstLabel} · {offsetLabels[offset]}</span>
+    </div>
+    <p class="finding" aria-live="polite">{descriptiveFinding(outcome, outcomeCriterion, groupLabels, result)}</p>
+    <p class="journal-key">{result.evaluated} of {result.possible} possible {offset ? 'day pairs' : 'days'} compared · {result.excluded} excluded.</p>
+    <p class="pattern-caution">Other factors or chance may explain this. It doesn’t prove cause.{offset === 0 ? ' The order of events is unknown.' : ''}</p>
     <div class="pattern-bars">
       {#each [result.matching, result.other] as group, index}
         <div class="pattern-bar">
           <strong>{groupLabels[index]}</strong>
-          {#if result.difference !== undefined && group.rate !== undefined}
-            <span class="pattern-percent">{percent.format(group.rate)}%</span>
-          {/if}
-          <small>{group.total ? group.hits + ' of ' + group.total + ' days' : 'No recorded days'}</small>
-          {#if result.difference !== undefined}
-            <div class="pattern-track" aria-hidden="true"><div class:alternate={index === 1} style:width={(group.rate ?? 0) + '%'}></div></div>
+          {#if result.mode === 'frequency'}
+            {#if result.enough && group.rate !== undefined}
+              <span class="pattern-percent">{percent.format(group.rate)}%</span>
+            {/if}
+            <small>{groupSummary(outcome, result, group)}</small>
+            {#if result.enough}
+              <div class="pattern-track" aria-hidden="true"><div class:alternate={index === 1} style:width={(group.rate ?? 0) + '%'}></div></div>
+            {/if}
+          {:else}
+            <small>{group.total} {group.total === 1 ? 'day' : 'days'}</small>
+            {#if result.mode === 'values' && group.total}
+              <span class="value-summary">Average <strong>{groupSummary(outcome, result, group)}</strong> · Median {valueText(outcome, result, group.median)}</span>
+              <div class="pattern-track" aria-hidden="true"><div class:alternate={index === 1}
+                style:width={100 * (group.mean ?? 0) / (Math.max(result.matching.max ?? 0, result.other.max ?? 0) || 1) + '%'}></div></div>
+              <small class="value-summary">Range {valueText(outcome, result, group.min)} – {valueText(outcome, result, group.max)}{#if result.enough} · Middle half {valueText(outcome, result, group.lower)} – {valueText(outcome, result, group.upper)}{/if}</small>
+            {:else if result.mode === 'ratings' && group.total}
+              {#each group.ratings as item}
+                <div class="rating-frequency">
+                  <span>{item.label}</span>
+                  <div class="pattern-track" aria-hidden="true"><div class:alternate={index === 1} style:width={100 * item.count / group.total + '%'}></div></div>
+                  <small>{item.count}{result.enough ? ' · ' + percent.format(100 * item.count / group.total) + '%' : ''}</small>
+                </div>
+              {/each}
+            {/if}
           {/if}
         </div>
       {/each}
     </div>
-    {#if result.difference === undefined}
-      <div class="pattern-coverage">
-        <h3>Not enough data yet</h3>
-        <p>There {result.evaluated === 1 ? 'is 1 comparable day' : 'are ' + result.evaluated + ' comparable days'} so far.</p>
+    {#if !result.enough}
+      <p class="journal-key">{firstCriterion.kind === 'auto' && result.matching.total && !result.other.total ? 'All your first readings were the same.' : 'A finding needs at least 10 days in each group.'}</p>
+    {/if}
+    <details class="journal-picker">
+      <summary>How this was calculated</summary>
+      {#if !result.enough}
         <ul class="plain-list">
           {#each [result.matching, result.other] as group, index}
             {#if group.total < 10}
@@ -230,26 +250,21 @@
             {/if}
           {/each}
         </ul>
-      </div>
-    {:else}
-      <p class="pattern-coverage">{patternFinding(outcome, outcomeCriterion, groupLabels[result.difference > 0 ? 0 : 1], result.difference)}</p>
-    {/if}
-    <p class="journal-key">Other habits or chance may explain this pattern.{offset === 0 ? ' Same-day records give no order of events.' : ''}</p>
-    <details class="journal-picker">
-      <summary>How this was calculated</summary>
+      {/if}
       <p>{formatRange(range)}</p>
       {#if result.difference !== undefined}
         <p>{result.difference > 0 ? '+' : ''}{percent.format(result.difference)} percentage points in the first group compared with the second.</p>
       {/if}
-      <p class="journal-key">{result.evaluated} evaluable day pairs · {result.excluded} excluded of {result.possible} possible. Both dates must be in the period.</p>
-      <p class="journal-key">Percentages use only days with comparable records for both trackers. A Calendar day can show a positive event and an explicit negative entry together (±). Patterns excludes that conflict. For abstinence, an explicit negative or recorded evidence against abstinence can qualify for the negative group. Each group needs ten comparable days before percentages are shown.</p>
+      <p class="journal-key">Both dates must fall within this period. Missing, unknown, conflicting or incompatible answers are left out. Each date counts once.</p>
+      {#if firstCriterion.kind === 'auto'}<p>We split the first tracker’s readings into two groups as close in size as possible, keeping equal readings together. This split can change as you log more days.</p>{/if}
+      {#if result.mode === 'values'}<p>Each bar shows the average on a scale from zero to the highest reading in either group. The median is the middle value. The middle half leaves out the lowest and highest quarters. Only measured daily values count.</p>{/if}
       {#each [result.matching, result.other] as group, index}
         <details class="journal-picker">
-          <summary>{groupLabels[index]} · {group.hits} of {group.total}</summary>
+          <summary>{groupLabels[index]} · {result.mode === 'frequency' ? group.hits + ' of ' : ''}{group.total}</summary>
           {#if group.total}
             <ul class="plain-list pattern-dates">
               {#each group.pairs as pair (pair.first)}
-                <li>{formatDate(pair.first)}{offset ? ' → ' + formatDate(pair.outcome) : ''} · Outcome {pair.matched ? 'matched' : 'did not match'}</li>
+                <li>{formatDate(pair.first)}{offset ? ' → ' + formatDate(pair.outcome) : ''} · {pair.value === undefined ? pair.matched ? 'Yes' : 'No' : valueText(outcome, result, pair.value)}</li>
               {/each}
             </ul>
           {/if}
@@ -258,15 +273,15 @@
     {#if alternate.length}
       <div class="pattern-offsets">
         <table class="trend-table">
-          <caption>Comparison by time offset</caption>
-          <thead><tr><th scope="col">Offset</th><th scope="col">{groupLabels[0]}</th><th scope="col">{groupLabels[1]}</th><th scope="col">Difference</th><th scope="col">Excluded</th></tr></thead>
+          <caption>Comparison by timing</caption>
+          <thead><tr><th scope="col">When</th><th scope="col">First group</th><th scope="col">Second group</th>{#if result.mode === 'frequency'}<th scope="col">Difference</th>{/if}<th scope="col">Excluded</th></tr></thead>
           <tbody>
             {#each alternate as entry (entry.days)}
               <tr><th scope="row">{offsetLabels[entry.days]}</th>
                 {#each [entry.result.matching, entry.result.other] as group}
-                  <td>{group.hits}/{group.total}{entry.result.difference === undefined || group.rate === undefined ? '' : ' · ' + percent.format(group.rate) + '%'}</td>
+                  <td>{groupNames(first, firstCriterion, entry.days, entry.result)[entry.result.matching === group ? 0 : 1]} · {groupSummary(outcome, entry.result, group)}{entry.result.mode === 'frequency' ? '' : ' · ' + group.total + ' days'}{entry.result.difference === undefined || group.rate === undefined ? '' : ' · ' + percent.format(group.rate) + '%'}</td>
                 {/each}
-                <td>{entry.result.difference === undefined ? 'Limited data' : percent.format(entry.result.difference) + ' pp'}</td>
+                {#if result.mode === 'frequency'}<td>{entry.result.difference === undefined ? 'Limited data' : percent.format(entry.result.difference) + ' pp'}</td>{/if}
                 <td>{entry.result.excluded}</td>
               </tr>
             {/each}
@@ -305,7 +320,8 @@
             {#if firstSaved && outcomeSaved}
               <span>{patternDescription(firstSaved, pattern.first.criterion)} · {patternDescription(outcomeSaved, pattern.outcome.criterion)}</span>
             {/if}
-            <small>{offsetLabels[pattern.offset]} · {current?.difference === undefined ? 'Not enough data yet' :
+            <small>{offsetLabels[pattern.offset]} · {!current?.enough || !outcomeSaved ? 'Not enough data yet' : current.mode !== 'frequency' ?
+              groupSummary(outcomeSaved, current, current.matching) + ' and ' + groupSummary(outcomeSaved, current, current.other) :
               percent.format(current.matching.rate!) + '% and ' + percent.format(current.other.rate!) + '%'}</small>
           </button>
           <button type="button" class="icon-button" aria-label={'Options for ' + pattern.name} aria-expanded={actionsFor === pattern.id}
@@ -329,7 +345,7 @@
 {/if}
 <details class="journal-panel">
   <summary>How to read patterns</summary>
-  <p>These comparisons describe your recorded days. Coincidence, other habits, pre-existing symptoms or unmeasured factors may explain differences. Same-day comparisons give no order of events. Patterns cannot establish causes or provide a diagnosis.</p>
-  <p>Blank, unknown, conflicting and incompatible entries are excluded. Numeric and rating comparisons use daily values. Repeat intakes contribute at most one day pair. The ten-pair minimum in each group is a display safeguard.</p>
+  <p>Patterns describe the days you recorded. Other habits, existing symptoms or chance can explain a difference. Your journal can’t tell you the cause or give you a diagnosis.</p>
+  <p>We leave out missing, uncertain and conflicting records. Each day counts once, even if you logged several entries. Ten days in each group lets us show a finding, but it can still be due to chance.</p>
 </details>
 

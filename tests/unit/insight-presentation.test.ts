@@ -64,7 +64,7 @@ it('describes tracker conditions without reversing abstinence or implying same-d
   const water = tracker('lifestyle:water-intake');
   expect(comparisonLabels(meat, presence, 0)).toEqual(['On days with red meat', 'On days without red meat']);
   expect(comparisonLabels(meat, presence, 1)[0]).toBe('After eating red meat');
-  expect(comparisonLabels(caffeine, presence, 0)).toEqual(['On caffeine-free days', 'On days marked or assessed as not caffeine-free']);
+  expect(comparisonLabels(caffeine, presence, 0)).toEqual(['On caffeine-free days', 'On days with caffeine']);
   expect(comparisonLabels(custom, presence, 2)).toEqual(['After days marked Yes for Evening pages', 'After days marked No for Evening pages']);
   expect(comparisonLabels(water, { kind: 'threshold', operator: 'below', value: .5, unit: 'L' }, 0)).toEqual(['Below 0.5 L', '0.5 L or more']);
   expect(patternUnits(water, 'L', ['glasses', 'ml', 'km'])).toEqual(['L', 'ml']);

@@ -4,13 +4,21 @@ import type { LocalDate } from './local-date';
 
 export const plantLogTrackerId = 'food:identified-plants';
 
-export const plantCategories = ["Vegetables","Fruits","Legumes","Grains","Nuts","Seeds","Herbs","Spices"] as const;
+export const plantCategories = ["Vegetables","Fruits","Legumes","Grains","Nuts","Seeds","Herbs","Spices","Fungi","Other"] as const;
 export type PlantCategory = typeof plantCategories[number];
 export interface Plant { id: string; name: string; category: PlantCategory; aliases: string[] }
 export interface PlantAlias { key: string; label: string; plantId: string }
 
 const catalogue: Record<PlantCategory, readonly (readonly [string, string, ...string[]])[]> = {
   Vegetables: [
+    ["cassava","Cassava","yuca","manioc"],
+    ["taro","Taro"],
+    ["bok-choy","Bok choy","pak choi"],
+    ["jicama","Jicama"],
+    ["yam","Yam"],
+    ["daikon","Daikon"],
+    ["cabbage","Cabbage"],
+    ["brussels-sprout","Brussels sprout"],
     ["carrot","Carrot"],
     ["onion","Onion"],
     ["garlic","Garlic"],
@@ -37,6 +45,15 @@ const catalogue: Record<PlantCategory, readonly (readonly [string, string, ...st
     ["artichoke","Artichoke"]
   ],
   Fruits: [
+    ["passion-fruit","Passion fruit","passionfruit","maracuja","maracujá","maracuyá"],
+    ["coconut","Coconut","coconut milk"],
+    ["guava","Guava"],
+    ["lychee","Lychee"],
+    ["papaya","Papaya"],
+    ["jackfruit","Jackfruit"],
+    ["plantain","Plantain"],
+    ["dragon-fruit","Dragon fruit","pitaya"],
+    ["olive","Olive","extra virgin olive oil"],
     ["apple","Apple"],
     ["banana","Banana"],
     ["pear","Pear"],
@@ -61,9 +78,12 @@ const catalogue: Record<PlantCategory, readonly (readonly [string, string, ...st
     ["apricot","Apricot"]
   ],
   Legumes: [
-    ["soy","Soy","soybean","soybeans","tofu","edamame","soy milk","tempeh"],
-    ["chickpea","Chickpea","garbanzo bean","chickpeas"],
-    ["lentil","Lentil","red lentils","green lentils","lentils"],
+    ["pigeon-pea","Pigeon pea","toor dal"],
+    ["lupin","Lupin"],
+    ["cowpea","Cowpea","black eyed pea"],
+    ["soy","Soy","soybean","soybeans","tofu","edamame","soy milk","soya milk","soya","tempeh"],
+    ["chickpea","Chickpea","garbanzo bean","chickpeas","chickpea pasta"],
+    ["lentil","Lentil","red lentils","green lentils","lentil pasta","lentils"],
     ["pea","Pea","garden peas","green peas"],
     ["common-bean","Common bean","black beans","kidney beans","pinto beans"],
     ["fava","Fava bean","broad beans"],
@@ -72,9 +92,11 @@ const catalogue: Record<PlantCategory, readonly (readonly [string, string, ...st
     ["mung","Mung bean"]
   ],
   Grains: [
-    ["oats","Oats","oat","oatmeal","rolled oats","porridge oats"],
-    ["wheat","Wheat","bulgur","spelt"],
-    ["rice","Rice","brown rice","white rice"],
+    ["teff","Teff"],
+    ["fonio","Fonio"],
+    ["oats","Oats","oat","oatmeal","rolled oats","porridge oats","oat milk"],
+    ["wheat","Wheat","bulgur","spelt","couscous","pasta","semolina","durum","durum pasta","durum wheat","wheat pasta","wheat couscous","wheat semolina"],
+    ["rice","Rice","brown rice","white rice","rice milk","rice pasta"],
     ["barley","Barley"],
     ["rye","Rye"],
     ["corn","Maize","corn","sweetcorn"],
@@ -84,10 +106,11 @@ const catalogue: Record<PlantCategory, readonly (readonly [string, string, ...st
     ["sorghum","Sorghum"]
   ],
   Nuts: [
-    ["almond","Almond"],
+    ["pine-nut","Pine nut"],
+    ["almond","Almond","almond milk"],
     ["walnut","Walnut"],
     ["hazelnut","Hazelnut"],
-    ["cashew","Cashew"],
+    ["cashew","Cashew","cashew milk"],
     ["pistachio","Pistachio"],
     ["pecan","Pecan"],
     ["macadamia","Macadamia"],
@@ -127,6 +150,19 @@ const catalogue: Record<PlantCategory, readonly (readonly [string, string, ...st
     ["mustard","Mustard seed"],
     ["saffron","Saffron"],
     ["vanilla","Vanilla"]
+  ],
+  Fungi: [
+    ["button-mushroom","Button mushroom","white mushroom","champignon","cremini","crimini","baby bella","portobello","portabella"],
+    ["shiitake","Shiitake mushroom","shiitake"],
+    ["oyster-mushroom","Oyster mushroom"],
+    ["enoki","Enoki mushroom","enoki"],
+    ["porcini","Porcini mushroom","porcini","cep"],
+    ["chanterelle","Chanterelle mushroom","chanterelle"]
+  ],
+  Other: [
+    ["cocoa","Cocoa","cacao","cocoa powder","cacao powder","dark chocolate","70% dark chocolate"],
+    ["coffee","Coffee","espresso","filter coffee"],
+    ["tea","Tea","green tea","black tea","white tea","matcha","oolong"]
   ]
 };
 
@@ -138,15 +174,51 @@ export function plantKey(text: string) {
   return text.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
+// Search normalization must never change persisted plantAliases keys.
+export function lookupKey(text: string) {
+  return plantKey(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/[-\s]+/g, ' ');
+}
+
+function plural(label: string) {
+  if (/[^aeiou]y$/.test(label)) return label.slice(0, -1) + 'ies';
+  if (/leaf$/.test(label)) return label.slice(0, -1) + 'ves';
+  if (/(ch|sh|x|tomato|potato)$/.test(label)) return label + 'es';
+  return label + 's';
+}
+
 export function searchPlants(plants: Plant[], mappings: PlantAlias[], query: string) {
-  const key = plantKey(query);
-  const hits = plants.flatMap((plant) => {
-    const labels = [plant.name, ...plant.aliases, ...mappings.filter(({ plantId }) => plantId === plant.id).map(({ label }) => label)];
-    const exact = labels.find((label) => plantKey(label) === key);
-    const match = exact ?? labels.find((label) => plantKey(label).includes(key));
-    return match ? [{ plant, match, exact: Boolean(exact) }] : [];
+  const normalized = lookupKey(query);
+  const chocolate = /^(?:(\d+(?:\.\d+)?)\s*% )?dark chocolate(?: (\d+(?:\.\d+)?)\s*%)?$/.exec(normalized);
+  const percentage = Number(chocolate?.[1] ?? chocolate?.[2] ?? 70);
+  const key = chocolate && percentage >= 70 && percentage <= 100
+    ? 'dark chocolate' : normalized.replace(/^mushrooms$/, 'mushroom');
+  if (!key) return [];
+  const hits = plants.flatMap(plant => {
+    const personal = mappings.filter(row => row.plantId === plant.id).map(row => row.label);
+    const labels = [...personal, plant.name, ...plant.aliases];
+    const matches = labels.map((label, index) => {
+      const term = lookupKey(label);
+      const exact = term === key || plural(term) === key || term === plural(key);
+      const rank = exact ? index < personal.length ? 0 : label === plant.name ? 1 : 2
+        : term.startsWith(key) ? 3 : term.includes(key) ? 4 : 5;
+      return { plant, match: label, exact, rank };
+    }).sort((a,b) => a.rank - b.rank);
+    return matches[0].rank < 5 ? [matches[0]] : [];
   });
-  return hits.sort((a, b) => Number(b.exact) - Number(a.exact) || a.plant.name.localeCompare(b.plant.name));
+  return hits.sort((a,b) => a.rank - b.rank || a.plant.name.localeCompare(b.plant.name));
+}
+
+// Generic products need ingredient confirmation. No recipe is assumed.
+const bases: Record<string, string[]> = {
+  pasta: ['wheat','rice','chickpea','lentil','corn'],
+  couscous: ['wheat','corn','rice','millet'],
+  semolina: ['wheat','corn','rice'],
+  'plant milk': ['oats','soy','almond','rice','coconut','cashew']
+};
+
+export function productChoices(text: string) {
+  const term = lookupKey(text).replace(/^(plant based milk|milk alternative|milk blend)$/, 'plant milk');
+  return Object.hasOwn(bases, term) ? bases[term].map(id => 'plant:' + id) : undefined;
 }
 
 export interface PlantSource { eventId: string; date: LocalDate; label: string; trackerId: string }

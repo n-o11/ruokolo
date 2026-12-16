@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { Criterion } from '$lib/domain/patterns';
+  import { patternInput, type Criterion } from '$lib/domain/patterns';
   import { patternUnits } from '$lib/domain/pattern-presentation';
-  import { ratingLabels } from '$lib/domain/tracker-input';
+  import { measurementUnit, ratingLabels } from '$lib/domain/tracker-input';
   import type { TrackerDefinition } from '$lib/domain/trackers';
 
   let { tracker, side, historicalUnits, criterion = $bindable() }: {
     tracker: TrackerDefinition; side: 'first' | 'outcome'; historicalUnits: string[]; criterion: Criterion;
   } = $props();
-  let label = $derived(side === 'first' ? 'Explore' : 'In connection with');
+  let label = $derived(side === 'first' ? 'Compare' : 'With');
   let units = $derived(criterion.kind === 'threshold' ? patternUnits(tracker, criterion.unit, historicalUnits) : []);
   let levelPrompt = $derived(tracker.id === 'lifestyle:mood' ? 'Which moods?' :
     tracker.id === 'lifestyle:stress-level' ? 'Which stress levels?' :
@@ -22,6 +22,16 @@
   }
 </script>
 
+{#if patternInput(tracker) !== 'presence'}
+  <label class="inline-field">
+    <input type="checkbox" checked={criterion.kind !== 'auto'} onchange={event => {
+      criterion = !event.currentTarget.checked ? { kind: 'auto' } : patternInput(tracker) === 'levels'
+        ? { kind: 'levels', levels: [] }
+        : { kind: 'threshold', operator: 'atLeast', value: NaN, unit: measurementUnit(tracker) || historicalUnits[0] || '' };
+    }} />
+    {patternInput(tracker) === 'levels' ? 'Choose ratings for ' : 'Set a cutoff for '}{tracker.name}
+  </label>
+{/if}
 {#if criterion.kind === 'levels'}
   <fieldset class="pattern-levels">
     <legend>{levelPrompt}</legend>

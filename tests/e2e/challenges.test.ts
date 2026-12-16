@@ -29,7 +29,8 @@ async function navigate(page: Page, name: string) {
 }
 
 async function createTemplate(page: Page, name: string, startDate?: string) {
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'New challenge', exact: true }).click();
+  if (name !== '30 Plants per Week') await dialog(page).getByText('More challenges').click();
   await page.getByRole('button', { name: new RegExp('^' + name) }).click();
   if (startDate) {
     await dialog(page).getByText('Advanced settings', { exact: true }).click();
@@ -43,11 +44,13 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await page.setViewportSize({ width: 390, height: 900 });
   await start(page);
   await page.getByRole('button', { name: 'New challenge' }).click();
+  await page.getByRole('button', { name: 'Custom challenge' }).click();
   await dialog(page).getByLabel('Name', { exact: true }).fill('Morning pages');
+  await dialog(page).getByRole('combobox', { name: 'Schedule', exact: true }).selectOption('week');
+  await dialog(page).getByRole('button', { name: 'Days per week' }).click();
   await dialog(page).getByText('Advanced settings', { exact: true }).click();
   await dialog(page).getByRole('checkbox', { name: 'Show on Today' }).check();
   await dialog(page).getByLabel('Description').fill('Write in my personal journal.');
-  await dialog(page).getByRole('combobox', { name: 'Schedule', exact: true }).selectOption('week');
   await dialog(page).getByLabel('Start date', { exact: true }).fill('2024-12-30');
   await dialog(page).getByRole('spinbutton', { name: 'Target per period' }).fill('1');
   await dialog(page).getByRole('combobox', { name: 'Visualisation' }).selectOption('calendar');
@@ -57,6 +60,7 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   const goal = card(page, 'Morning pages');
   await expect(goal).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await goal.locator('.challenge-heading h2 button').click();
   await goal.getByText('Challenge history', { exact: true }).click();
   const prior = goal.getByRole('button', { name: /Dec 30, 2024.*Jan 5, 2025/ });
   await prior.click();
@@ -67,15 +71,18 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await dialog(page).getByText('Advanced settings', { exact: true }).click();
   await dialog(page).getByRole('spinbutton', { name: 'Target per period' }).fill('3');
   await dialog(page).getByRole('button', { name: 'Save challenge' }).click();
-  await goal.getByText('Challenge details', { exact: true }).click();
+  await expect(goal.locator('.challenge-details')).toBeVisible();
   await expect(goal.getByText(/Next change takes effect Jan 13, 2025/)).toBeVisible();
   await expect(prior).toContainText('1 / 1');
   await goal.locator('.challenge-menu summary').click();
   await goal.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Paused', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await goal.locator('.challenge-heading h2 button').click();
   await goal.locator('.challenge-menu summary').click();
   await expect(goal.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
   await goal.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.getByRole('button', { name: 'Archived', exact: true }).click();
+  await goal.locator('.challenge-heading h2 button').click();
   await goal.locator('.challenge-menu summary').click();
   await expect(goal.getByRole('button', { name: 'Restore', exact: true })).toBeVisible();
   await goal.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -83,6 +90,7 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await expect(goal).toBeVisible();
   await page.reload();
   await expect(goal).toBeVisible();
+  await goal.locator('.challenge-heading h2 button').click();
   await goal.getByText('Challenge history', { exact: true }).click();
   await prior.click();
   await expect(goal.locator('.challenge-numbers')).toContainText('1 / 1');
@@ -147,20 +155,23 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await page.setViewportSize({ width: 1440, height: 1050 });
   await start(page);
   await seedJournal(page);
-  await page.getByRole('button', { name: 'Templates', exact: true }).click();
+  await page.getByRole('button', { name: 'New challenge', exact: true }).click();
+  await dialog(page).getByText('More challenges').click();
   await expect(page.getByRole('heading', { name: 'Food & dietary patterns' })).toBeVisible();
   await shot(page, 'template-library');
+  await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
   await createTemplate(page, '30 Plants per Week', '2024-12-30');
   await createTemplate(page, 'One Vegan Day per Week', '2024-12-30');
   const plants = card(page, '30 Plants per Week');
   const vegan = card(page, 'One Vegan Day per Week');
   await expect(plants.locator('.challenge-numbers')).toContainText('0 / 30');
   await expect(vegan.locator('.challenge-numbers')).toContainText('1 / 1');
+  await vegan.locator('.challenge-heading h2 button').click();
   await expect(vegan.locator('.vegan-week li')).toHaveCount(7);
   await expect(vegan.locator('.vegan-week [data-state="future"]')).toHaveCount(4);
-  await vegan.getByText('Challenge details', { exact: true }).click();
+
   await expect(vegan.getByText('2 confirmed vegan days across weekly periods', { exact: false })).toBeVisible();
-  await vegan.getByText('Challenge details', { exact: true }).click();
+  await vegan.locator('.challenge-heading h2 button').click();
 
   await navigate(page, 'Today');
   await openTracker(page, 'Takeaway/delivery');
@@ -171,7 +182,7 @@ test('updates plant and vegan challenges from journal entries and captures the c
     await dialog(page).getByRole('searchbox', { name: 'Search plants' }).fill(query);
     await dialog(page).getByRole('button', { name: 'Add plant ' + plant, exact: true }).click();
   }
-  await dialog(page).getByText('Custom plants and aliases', { exact: true }).click();
+  await dialog(page).getByText('Manage names', { exact: true }).click();
   await dialog(page).getByLabel('Custom plant name').fill('Wood sorrel');
   await dialog(page).getByRole('combobox', { name: 'Plant category' }).selectOption('Herbs');
   await dialog(page).getByRole('button', { name: 'Add custom plant' }).click();
@@ -195,25 +206,29 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await expect(dialog(page).getByText('Soy milk', { exact: true })).toBeVisible();
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
 
+  await expect(page.locator('.plant-summary')).toContainText('3 logged today');
+  await expect(page.locator('.plant-summary')).toContainText('3 of 30 this week');
   await navigate(page, 'Challenges');
+  await expect(plants.locator('.lifetime')).toContainText('Lifetime · 3 plants');
   await expect(plants.locator('.challenge-numbers')).toContainText('3 / 30');
-  await plants.getByText('Challenge details', { exact: true }).click();
+  await plants.locator('.challenge-heading h2 button').click();
   await expect(plants.getByText(/Soy · Legumes · 2 entries/)).toBeVisible();
   await expect(plants.getByText(/Weekly average: 1/)).toBeVisible();
   await expect(vegan.locator('.challenge-numbers')).toContainText('1 / 1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
-  await plants.getByText('Challenge details', { exact: true }).click();
+  await plants.locator('.challenge-heading h2 button').click();
   await shot(page, 'active-challenges');
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: 'test-results/settings-and-install/challenges-' + scheme + '.png', animations: 'disabled' });
   }
   await page.setViewportSize({ width: 390, height: 1020 });
-  await plants.getByText('Challenge details', { exact: true }).click();
+  await plants.locator('.challenge-heading h2 button').click();
   await plants.getByText(/Soy · Legumes · 2 entries/).click();
   await expect(plants.getByRole('link', { name: /Oat bowl with tofu and sorrel/ })).toBeVisible();
   await plants.scrollIntoViewIfNeeded();
   await shot(page, 'plant-diversity');
+  await vegan.locator('.challenge-heading h2 button').click();
   await vegan.scrollIntoViewIfNeeded();
   await shot(page, 'recurring-vegan');
   await vegan.getByText('Challenge history', { exact: true }).click();
@@ -232,14 +247,14 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await expect(vegan.locator('.challenge-numbers')).toContainText('1 / 1');
   await page.reload();
   await expect(plants.locator('.challenge-numbers')).toContainText('1 / 30');
-  await plants.getByRole('button', { name: 'Log plants' }).click();
-  await expect(dialog(page).getByRole('button', { name: 'Save plants' })).toBeDisabled();
+  await plants.getByRole('button', { name: 'Add plants' }).click();
+  await expect(dialog(page).getByRole('searchbox')).toBeVisible();
   await dialog(page).getByRole('searchbox', { name: 'Search plants' }).fill('basil');
   await dialog(page).getByRole('button', { name: 'Favourite plant Basil', exact: true }).click();
   await expect(dialog(page).getByRole('button', { name: 'Favourite plant Basil', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await dialog(page).getByRole('searchbox', { name: 'Search plants' }).clear();
   await dialog(page).getByRole('button', { name: 'Select Basil from Favourite plants' }).click();
-  await dialog(page).getByRole('button', { name: 'Save plants' }).click();
+  await dialog(page).getByRole('button', { name: 'Done' }).click();
   await expect(plants.locator('.challenge-numbers')).toContainText('2 / 30');
   await createTemplate(page, 'Fruit every day');
   const linked = card(page, 'Fruit every day');
@@ -257,21 +272,28 @@ test('checks off hidden yoga across views, cancels and confirms deletion', async
   await start(page);
   await createTemplate(page, 'Daily yoga');
   const yoga = card(page, 'Daily yoga');
-  await yoga.getByRole('button', { name: 'Complete today' }).click();
-  await expect(yoga.getByText('Undo today')).toBeVisible();
+  const yes = yoga.getByRole('button', { name: 'Yes: Yoga' });
+  await yes.click();
+  await expect(yes).toHaveAttribute('aria-pressed', 'true');
+  await expect(yoga.locator('.challenge-numbers')).toContainText('1 day completed');
   await navigate(page, 'Today');
   await page.getByRole('button', { name: 'Skip setup' }).click();
-  await page.getByRole('button', { name: 'Undo progress: Daily yoga' }).click();
-  await expect(page.getByRole('button', { name: 'Record progress: Daily yoga' })).toBeVisible();
+  const journalAnswer = page.getByRole('button', { name: 'Yes: Yoga' });
+  await expect(journalAnswer).toHaveAttribute('aria-pressed', 'true');
+  await journalAnswer.click();
+  await expect(journalAnswer).toHaveAttribute('aria-pressed', 'false');
   await navigate(page, 'Challenges');
-  await expect(yoga.getByText('Complete today')).toBeVisible();
-  await yoga.getByText('Challenge details', { exact: true }).click();
+  await expect(yes).toHaveAttribute('aria-pressed', 'false');
+  await expect(yoga.locator('.challenge-numbers')).toContainText('0 days completed');
+  await yoga.locator('.challenge-heading h2 button').click();
   await yoga.getByRole('link', { name: 'Open Yoga in journal' }).click();
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole('button', { name: 'Yes: Yoga' }).click();
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
   await navigate(page, 'Challenges');
-  await expect(yoga.getByText('Undo today')).toBeVisible();
+  await expect(yes).toHaveAttribute('aria-pressed', 'true');
+  await expect(yoga.locator('.challenge-numbers')).toContainText('1 day completed');
+  await yoga.locator('.challenge-heading h2 button').click();
   for (const accept of [false, true]) {
     await yoga.locator('.challenge-menu summary').click();
     page.once('dialog', dialog => accept ? dialog.accept() : dialog.dismiss());
@@ -286,6 +308,7 @@ test('corrects the active weekly start and checks off a snack-free day', async (
   await start(page);
   await createTemplate(page, 'Snack-free days');
   const goal = card(page, 'Snack-free days');
+  await goal.locator('.challenge-heading h2 button').click();
   await goal.locator('.challenge-menu summary').click();
   await goal.getByRole('button', { name: 'Edit Snack-free days' }).click();
   await dialog(page).getByText('Advanced settings', { exact: true }).click();

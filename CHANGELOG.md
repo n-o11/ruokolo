@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.2
+
+- Clarify Ruokolo’s lifestyle and health journal identity with the tagline “Understand how your lifestyle affects your health.”
+- Record Yes and No directly, correct past days and undo answers with compact journal controls.
+- Explore automatic frequency, measurement and rating comparisons in Patterns, including delayed associations and longer periods. Keep exact statistics, coverage and causal limitations visible.
+- Create linked custom habits more easily. Choose fixed durations, recurring targets or ongoing daily habits with cumulative progress and lifetime totals.
+- Optionally record Travel & Routine circumstances without location access. Answer “Drank enough?” independently of measured water intake.
+- Expand plant search and the catalogue, and make daily plant logging and counts easier to find.
+- Improve journal headings, Settings, onboarding, date navigation, catalogue stability and contrast across both palettes and themes.
+- Preserve historical records, preferences, backups and offline use. Older versions may reject exports containing newer optional fields or plant categories. Keep an earlier backup for downgrade use.
+
 ## 0.9.1
 
 - Check off snack-free days or try a seven-day snack-free challenge. Missing days never count as successes. Ruokolo flags conflicting entries for snacks, added sugar, alcohol and caffeine.

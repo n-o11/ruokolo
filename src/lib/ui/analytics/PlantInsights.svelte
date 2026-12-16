@@ -21,7 +21,7 @@
 {#if entries.length}
   <section class="journal-panel">
     <h2>Plant diversity</h2>
-    <p>{entries.length} distinct identified plants across food and meal entries in this period.</p>
+    <p>{entries.length} {entries.length === 1 ? 'distinct source' : 'distinct sources'} in this period.</p>
     <ul class="plain-list plant-selection">
       {#each plantCategories as category}
         {@const count = entries.filter(({ plant }) => plant.category === category).length}

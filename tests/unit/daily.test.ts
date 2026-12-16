@@ -90,16 +90,17 @@ it('undo restores a removed repeat event with its original detail', async () => 
 it('confirms absence only for eligible symptoms and restores prior states on undo', async () => {
   const [headache, nausea, cough, fatigue, fever, yoga] =
     ['symptoms:headache', 'symptoms:nausea', 'symptoms:cough', 'symptoms:fatigue', 'symptoms:fever', 'lifestyle:yoga'];
-  for (const id of [headache, nausea, cough, fatigue, yoga]) await db.trackers.update(id, { enabled: true });
+  for (const id of [headache, nausea, cough, fatigue, fever, yoga]) await db.trackers.update(id, { enabled: true });
   await db.trackers.update(fatigue, { archived: true });
   await db.setDailyObservation(headache, date, { state: 'positive' });
   await db.setDailyObservation(cough, date, { state: 'unknown', note: 'Synthetic note' });
   await db.logEntries.add(event({ trackerId: nausea }));
 
   const undo = await confirmNoSymptoms(date);
-  expect(await db.getDailyObservation(cough, date)).toMatchObject({ state: 'negative', note: 'Synthetic note' });
+  expect(await db.getDailyObservation(cough, date)).toMatchObject({ state: 'unknown', note: 'Synthetic note' });
+  expect(await db.getDailyObservation(fever, date)).toMatchObject({ state: 'negative' });
   expect(await db.getDailyObservation(headache, date)).toMatchObject({ state: 'positive' });
-  for (const id of [nausea, fatigue, fever, yoga]) expect(await db.getDailyObservation(id, date)).toBeUndefined();
+  for (const id of [nausea, fatigue, yoga]) expect(await db.getDailyObservation(id, date)).toBeUndefined();
   expect(await undo?.()).toBe(true);
   expect(await db.getDailyObservation(cough, date)).toMatchObject({ state: 'unknown', note: 'Synthetic note' });
 });

@@ -2,14 +2,18 @@
 
 A Ruokolo backup is UTF-8 JSON with the retained `format: "eatpattern-backup"` identifier, `formatVersion: 2`, the producing `appVersion`, an ISO `exportedAt` timestamp, and a `data` object. Version 1 backups from EatPattern restore with an empty saved-pattern list. Ruokolo writes backups in version 2.
 
-Starting with v0.9.1, the optional top-level boolean `simpleWater` hides the advanced water quantity shortcuts when true. The main tile offers a check-off on unrecorded days regardless of this preference. The tracker rows retain their existing format. A water check-off is a positive daily observation with a text value of `Hydration goal completed`. Only numeric values contribute to intake measurements. Older versions can import the backup but do not understand the new check-off or snack-free assessment.
+The optional top-level boolean `simpleWater` still hides the advanced water amount shortcuts. Earlier positive observations containing `Hydration goal completed` remain readable as earlier check-ins. They supply no measured amount.
+
+In the v0.9.2 candidate, `days[].waterEnough` stores an optional boolean. True and false represent personal Yes and No answers. Omission means there is no answer. Measurements remain in `dailyObservations`. The day notes CSV includes `enough_water`. The JSON validator also accepts the new `auto` condition on measured and rating trackers in saved patterns. Previously saved cutoff and rating choices retain their meaning. Older readers with strict validators may reject files using these additions. Keep a backup made before updating if you need to return to an earlier build.
+
+Travel & Routine uses the existing tracker and observation records. An older journal can display the new catalogue choices without rewriting stored preferences. Backups containing the new travel group may be rejected by earlier builds that do not recognise the group. Keep a pre-update export if you need to return to an older version.
 
 | Key | Contents |
 | --- | --- |
 | `trackers` | Default and custom tracker definitions, stable IDs, units, settings, and archive state |
 | `dailyObservations` | Tracker/date records, explicit observation states, numeric values and units |
 | `logEntries` | Repeat events with stable IDs, original names, food categories, meal details, and plant IDs |
-| `days` | Daily notes and reviewed states |
+| `days` | Daily notes, reviews and optional personal water answers |
 | `groups`, `settings` | Group preferences, theme, onboarding, reminder settings and favourite plants |
 | `plants`, `plantAliases` | Custom identities and user-defined names for canonical plants |
 | `challenges`, `challengeProgress` | Definitions, historical rule revisions, pause periods and dated manual progress |
@@ -20,3 +24,7 @@ Imports are capped at 128 MiB before the file is read. A synthetic ten-year jour
 The app validates record shapes, local dates, primary keys and references before changing IndexedDB. An explicit confirmation replaces all tables within one transaction. Failed transactions roll back. Backup files can contain private health and lifestyle information in readable form.
 
 CSV exports provide separate analysis views. They preserve local dates and units, escape delimiters and quotes, and neutralise formulas in text fields. Use JSON for restoring journal data.
+
+## Plant catalogue compatibility
+
+The v0.9.2 candidate retains the v0.9.1 database and JSON formats. Bundled sources keep their IDs. Custom plants, aliases, favourites and historical food links stay in place. Search normalization is separate from stored alias keys. The catalogue adds source IDs and the categories Fungi and Other. Older readers may reject a backup that references these new values. Keep a pre-upgrade export if you plan to use an older version.

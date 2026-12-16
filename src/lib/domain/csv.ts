@@ -43,7 +43,7 @@ export function exportCsv(data: BackupData, kind: CsvExport, today: LocalDate) {
   if (kind === 'trackers') return encodeCsv([['id', 'name', 'group_id', 'type', 'mode', 'unit', 'enabled', 'archived', 'pinned', 'colour', 'order', 'scale_labels'],
     ...data.trackers.map((row) => [row.id, row.name, row.groupId, row.kind, row.mode, row.unit,
       row.enabled, row.archived, row.pinned, row.color, row.order, row.labels ? JSON.stringify(row.labels) : undefined])]);
-  if (kind === 'notes') return encodeCsv([['local_date', 'note', 'reviewed'], ...data.days.map((row) => [row.date, row.note, row.reviewed])]);
+  if (kind === 'notes') return encodeCsv([['local_date', 'note', 'reviewed', 'enough_water'], ...data.days.map((row) => [row.date, row.note, row.reviewed, row.waterEnough])]);
   if (kind === 'plants') {
     const names = new Map(plants.map(({ id, name }) => [id, name]));
     return encodeCsv([['record_type', 'plant_id', 'plant_name', 'category', 'aliases', 'local_date', 'event_id', 'tracker_id', 'original_food_name'],

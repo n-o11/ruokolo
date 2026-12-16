@@ -55,7 +55,7 @@ test('rates directly, renders historical labels, and corrects an earlier boolean
   await expect(insight.getByText('Needs a value')).toBeVisible();
   await close(page);
   await nav(page, 'Calendar');
-  await page.getByRole('button', { name: 'Tracker matrix' }).click();
+  await page.getByLabel('Calendar view').selectOption('matrix');
   await expect(page.getByRole('link', { name: /Mood.*Jan 3, 2026.*Good/ })).toBeVisible();
   await page.getByRole('link', { name: /Mood.*Jan 2, 2026.*Needs a value/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Okay', exact: true }).click();
@@ -115,6 +115,7 @@ test('enters measurements including zero and records optional symptom and medica
   await close(page);
 
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('checkbox', { name: 'Show advanced controls' }).check();
   await nav(page, 'Today');
   await tile(page, 'Mood').getByRole('button', { name: 'Open Mood details' }).click();
@@ -137,6 +138,7 @@ test('enters measurements including zero and records optional symptom and medica
 test('custom rating labels and quantity units persist without reinterpreting earlier entries', async ({ page }) => {
   await seed(page);
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('button', { name: 'Create custom tracker' }).click();
   let dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: true }).fill('Focus');
@@ -158,6 +160,7 @@ test('custom rating labels and quantity units persist without reinterpreting ear
   await dialog.getByRole('button', { name: 'Save value' }).click();
   await expect(tile(page, 'Distance')).toContainText('25 km');
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('button', { name: 'Actions for Focus' }).click();
   await page.getByRole('button', { name: 'Edit Focus' }).click();
   await expect(dialog.getByLabel('Scale labels (one per line)')).toBeDisabled();
@@ -169,6 +172,7 @@ test('offers challenge links for compatible tracker types and measurement units'
   await nav(page, 'Settings');
   await page.getByRole('link', { name: 'Challenges', exact: true }).first().click();
   await page.getByRole('button', { name: 'New challenge' }).click();
+  await page.getByRole('button', { name: 'Custom challenge' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: true }).fill('Water total');
   await dialog.getByText('Advanced settings', { exact: true }).click();
@@ -191,15 +195,16 @@ test('offers challenge links for compatible tracker types and measurement units'
 test('keeps one-tap water completion when quantity shortcuts are hidden', async ({ page }) => {
   await seed(page);
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('button', { name: 'Actions for Water intake' }).click();
   await page.getByRole('button', { name: 'Edit Water intake' }).click();
   await page.getByLabel('Hide water quantity shortcuts in advanced mode').check();
   await page.getByRole('button', { name: 'Save tracker' }).click();
   await nav(page, 'Today');
-  await page.getByRole('button', { name: 'Complete water goal' }).click();
-  await expect(tile(page, 'Water intake')).toContainText('Hydration goal completed');
+  await page.getByRole('button', { name: 'Yes: Drank enough water' }).click();
+  await expect(page.getByRole('button', { name: 'Yes: Drank enough water' })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
-  await expect(tile(page, 'Water intake')).toContainText('Hydration goal completed');
+  await expect(page.getByRole('button', { name: 'Yes: Drank enough water' })).toHaveAttribute('aria-pressed', 'true');
   await nav(page, 'Insights');
-  await expect(tile(page, 'Water intake')).toContainText('check-off without quantity');
+  await expect(tile(page, 'Water intake')).toContainText('Enough water? 1 Yes');
 });

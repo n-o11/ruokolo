@@ -61,6 +61,25 @@ export function quickDaily(rules: ChallengeRules) {
   return rules.source.kind !== 'plants' && ['habit', 'days', 'abstinence'].includes(rules.kind);
 }
 
+export function ongoingDaily({ rules, end }: ChallengePeriod) {
+  return rules.recurrence === 'once' && !end && (
+    (rules.kind === 'habit' && rules.target === 100) || rules.kind === 'minimum' ||
+    (rules.kind === 'abstinence' && rules.everyDay === true));
+}
+
+export function completedDays(total: number) {
+  return total + (total === 1 ? ' day completed' : ' days completed');
+}
+
+export function scheduleLabel(period: ChallengePeriod) {
+  switch (period.rules.recurrence) {
+    case 'week': return 'Weekly target';
+    case 'month': return 'Monthly target';
+    case 'year': return 'Yearly target';
+    case 'once': return period.end ? 'Fixed duration' : ongoingDaily(period) ? 'Ongoing daily habit' : 'Ongoing';
+  }
+}
+
 export function visibleOnToday(rules: ChallengeRules, preference?: boolean) {
   return (preference ?? rules.source.kind !== 'manual') &&
     (quickDaily(rules) || (rules.source.kind === 'manual' && rules.kind === 'minimum'));
@@ -176,7 +195,8 @@ export function linkedDayState(rules: ChallengeRules, history: History, date: Lo
   row?: ReturnType<typeof trackerDay>): ObservationState {
   if (!('trackerId' in rules.source)) throw new TypeError('Expected a tracker source');
   const { trackerId } = rules.source;
-  const { state } = row ?? trackerDay(history, trackerId, date, today);
+  const { state, conflicting } = row ?? trackerDay(history, trackerId, date, today);
+  if (conflicting) return 'unknown';
   if (state === 'future') return 'missing';
   if (rules.kind !== 'abstinence') return state;
   const claim = history.get(date)?.observations.find(row => row.trackerId === trackerId);
@@ -301,4 +321,32 @@ export function challengeResult(challenge: Challenge, period: ChallengePeriod, t
     : inactive ?? (exceeded ? 'missed' : reached ? 'reached' : !closed ? 'progress'
     : !completeCoverage ? 'insufficient' : 'missed');
   return { total, target, status, covered, eligible, closed, positiveDays, cells, diversity, items: [...unique].sort() };
+}
+
+// Recompute from each period's own rules so corrections, breaks and changes of target
+// also apply to the lifetime view. Never add unlike quantities or double-count plants.
+function progressMetric(rules: ChallengeRules) {
+  if (rules.kind === 'unique') return rules.source.kind === 'plants' ? 'plants' : 'items';
+  if (rules.kind === 'limit') return rules.limitBasis ?? 'days';
+  return rules.kind === 'quantity' || rules.kind === 'events' ? rules.kind : 'days';
+}
+
+export function lifetimeProgress(rows: { period: ChallengePeriod; result: ReturnType<typeof challengeResult> }[], rules: ChallengeRules) {
+  const metric = progressMetric(rules);
+  const distinct = new Set<string>();
+  let total = 0, weeksReached = 0;
+  for (const { period, result } of rows) {
+    if (period.rules.recurrence === 'week' && result.status === 'reached') weeksReached++;
+    if (progressMetric(period.rules) !== metric) continue;
+    if (metric === 'plants') {
+      for (const { plant } of result.diversity) distinct.add(plant.id);
+    } else if (metric === 'items') {
+      for (const item of result.items) distinct.add(item);
+    } else if (metric === 'quantity') {
+      total += convertChallengeValue(result.total, period.rules.unit ?? '', rules.unit ?? '') ?? 0;
+    } else total += result.total;
+  }
+  if (metric === 'items' || metric === 'plants') total = distinct.size;
+  const unit = metric === 'quantity' ? rules.unit : total === 1 ? metric.slice(0, -1) : metric;
+  return { total, unit, weeksReached };
 }

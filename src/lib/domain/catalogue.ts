@@ -143,6 +143,19 @@ const catalogue: readonly {
       ['fast-food-free','Fast food-free'],
       ['snack-free','Snack-free']
     ]
+  },
+  {
+    id: 'travel',
+    name: 'Travel & Routine',
+    entries: [
+      ['travel-day','Travel day'],
+      ['flight','Flight'],
+      ['long-haul-flight','Long-haul flight'],
+      ['location-change','Location change'],
+      ['time-zone-change','Time zone change'],
+      ['hotel-stay','Hotel stay'],
+      ['routine-change','Change in daily routine']
+    ]
   }
 ];
 

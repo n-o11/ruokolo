@@ -16,7 +16,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
     await page.screenshot({ path: output + '/onboarding-' + scheme + '.png', animations: 'disabled' });
   }
 
-  await page.goto('settings/');
+  await page.goto('settings/#trackers');
   for (const [group, names] of [
     ['Food & drinks', ['Fruit', 'Chips & salty snacks']],
     ['Meal origin & ingredient knowledge', ['Home-cooked meals', 'Takeaway/delivery']],
@@ -34,6 +34,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
   }
   const primary = page.getByRole('navigation', { name: 'Primary' });
   await primary.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('checkbox', { name: 'Show advanced controls' }).check();
   await primary.getByRole('link', { name: 'Today' }).click();
   const water = page.getByRole('article', { name: 'Water intake', exact: true });
@@ -45,7 +46,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
   await page.getByRole('button', { name: 'Dismiss update' }).click();
 
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  for (const [width, columns] of [[360, 2], [390, 3], [768, 4], [1440, 5]]) {
+  for (const [width, columns] of [[360, 1], [390, 1], [768, 1], [1440, 2]]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(await page.locator('.tile-grid').first().evaluate((element) =>
@@ -63,6 +64,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
   }
 
   await nav.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await expect(page.getByRole('heading', { name: 'My trackers' })).toBeVisible();
   const search = page.getByRole('searchbox', { name: 'Search trackers' });
   await search.fill('dairy');

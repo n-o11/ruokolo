@@ -105,3 +105,39 @@ describe('Patterns', () => {
   });
 });
 
+
+describe('Automatic comparisons', () => {
+  const start = date('2026-03-20');
+  const end = shiftLocalDate(start, 23);
+  const auto = (trackerId: string) => ({ trackerId, criterion: { kind: 'auto' as const } });
+  const caffeine = 'abstinence:caffeine-free', fasting = 'lifestyle:fasting';
+  it('uses the measured distribution including zero and compatible minutes, with delayed coverage', () => {
+    const rows: DailyObservation[] = [];
+    for (let i = 0; i < 23; i++) {
+      const current = shiftLocalDate(start, i);
+      const next = shiftLocalDate(current, 1);
+      rows.push(presence(caffeine, current, i === 21 ? 'unknown' : i < 10 ? 'positive' : 'negative'));
+      if (i !== 20) rows.push(amount(fasting, next, i < 10 ? i * 60 : 8, i === 22 ? 'km' : i < 10 ? 'min' : 'h'));
+    }
+    const result = analyzePattern(indexHistory(rows, [], []), defaultTrackers, { ...query, offset: 1,
+      first: { trackerId: caffeine, criterion: { kind: 'presence' } }, outcome: auto(fasting) }, { start, end }, end);
+    expect(result).toMatchObject({ mode: 'values', unit: 'h', possible: 23, excluded: 3, enough: true,
+      matching: { mean: 4.5, median: 4.5, lower: 2.25, upper: 6.75, min: 0, max: 9, total: 10 },
+      other: { mean: 8, total: 10 } });
+    expect(result?.matching.rate).toBeUndefined();
+  });
+
+  it('groups equal inputs together and shows all ratings without averaging ordinal labels', () => {
+    const rows: DailyObservation[] = [];
+    for (let i = 0; i < 24; i++) {
+      const day = shiftLocalDate(start, i);
+      rows.push(amount(water, day, i < 11 ? 0 : 1, 'L'), amount(mood, day, i === 0 ? 9 : i < 11 ? 1 : 4, 'score'));
+    }
+    const result = analyzePattern(indexHistory(rows, [], []), defaultTrackers, { ...query, first: auto(water), outcome: auto(mood) }, { start, end }, end);
+    expect(result).toMatchObject({ mode: 'ratings', split: 1, enough: true, excluded: 1,
+      matching: { total: 13 }, other: { total: 10 } });
+    expect(result?.matching.ratings.map(item => item.count)).toEqual([0, 0, 0, 13, 0]);
+    expect(result?.other.ratings[0]).toEqual({ label: 'Very low', count: 10 });
+    expect(result?.matching.mean).toBeUndefined();
+  });
+});

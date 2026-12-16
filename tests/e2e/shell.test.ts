@@ -25,6 +25,7 @@ test('theme survives reload and the catalogue is discoverable', async ({ page })
   await page.reload();
   await expect(theme).toHaveValue('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   const catalogue = page.locator('#catalogue');
   await catalogue.getByText('Food & drinks', { exact: true }).click();
   await expect(catalogue.getByRole('button', { name: 'Fruit', exact: true })).toBeVisible();

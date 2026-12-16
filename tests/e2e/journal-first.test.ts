@@ -1,0 +1,121 @@
+import { expect, test, type Page } from '@playwright/test';
+
+test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin', hasTouch: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const combo = (page: Page, name: string) => page.getByRole('combobox', { name, exact: true });
+const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
+const tile = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
+  await page.goto('./');
+  await expect(page.getByText('Understand how your lifestyle affects your health.')).toBeVisible();
+  await button(page, 'Skip setup').tap();
+  await expect(tile(page, 'Walking')).toBeVisible();
+});
+
+test('direct corrections distinguish negative, unknown and blank and undo on a previous date', async ({ page }) => {
+  await button(page, 'Previous day').tap();
+  const fruit = tile(page, 'Fruit');
+  await expect(fruit).toContainText('Unrecorded');
+  await button(page, 'No: Fruit').tap();
+  await expect(button(page, 'No: Fruit')).toHaveAttribute('aria-pressed', 'true');
+  await button(page, 'Yes: Fruit').tap();
+  await expect(fruit).toHaveAttribute('data-observation', 'positive');
+  await button(page, 'Undo').tap();
+  await expect(fruit).toHaveAttribute('data-observation', 'negative');
+  await button(page, 'Details for Fruit').tap();
+  await button(page, 'Unknown').tap();
+  await button(page, 'Close dialog').tap();
+  await expect(fruit).toContainText('Unknown');
+  await button(page, 'No: Fruit').tap();
+  await expect(fruit).toHaveAttribute('data-observation', 'negative');
+  await button(page, 'Undo').tap();
+  await expect(fruit).toContainText('Unknown');
+  await button(page, 'Today').tap();
+  await expect(fruit).toContainText('Unrecorded');
+});
+
+test('a linked custom habit has one shared journal answer, including in Patterns', async ({ page }) => {
+  await nav(page, 'Settings');
+  await page.getByRole('link', { name: 'Challenges', exact: true }).click();
+  await button(page, 'New challenge').tap();
+  await page.getByRole('button', { name: /^Custom challenge/ }).tap();
+  await page.getByLabel('Name', { exact: true }).fill('Morning walk');
+  await combo(page, 'What counts?').selectOption('lifestyle:walking');
+  await button(page, 'Every day').tap();
+  await button(page, 'Save challenge').tap();
+  await expect(tile(page, 'Morning walk')).toBeVisible();
+  await nav(page, 'Today');
+  await expect(tile(page, 'Walking')).toContainText('Morning walk');
+  await expect(tile(page, 'Morning walk')).toHaveCount(0);
+  await button(page, 'Yes: Walking').tap();
+  await expect(tile(page, 'Walking')).toContainText('1 day completed');
+  await button(page, 'No: Fruit').tap();
+  await nav(page, 'Challenges');
+  await expect(button(page, 'Yes: Walking')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Explore patterns in Insights' }).click();
+  await combo(page, 'Compare').selectOption('lifestyle:walking');
+  await combo(page, 'With').selectOption('food:fruit');
+  await expect(page.locator('.pattern-bars')).toContainText('0 of 1 days');
+  await expect(page.locator('.pattern-percent')).toHaveCount(0);
+  await nav(page, 'Today');
+  await button(page, 'Yes: Walking').tap();
+  await expect(tile(page, 'Walking')).toContainText('0 days completed');
+});
+
+test('seven travel choices are opt-in, independent and comparable across dates and periods', async ({ page }) => {
+  await expect(tile(page, 'Travel day')).toHaveCount(0);
+  await page.goto('settings/#trackers');
+  const group = page.locator('#catalogue details').filter({ hasText: 'Travel & Routine' });
+  await group.locator('summary').click();
+  await expect(group.locator('button[aria-pressed=false]')).toHaveCount(7);
+  await button(page, 'Travel day').click();
+  await expect(group.locator('button[aria-pressed=false]')).toHaveCount(6);
+  await nav(page, 'Today');
+  await button(page, 'Previous day').tap();
+  await button(page, 'Yes: Travel day').tap();
+  await expect(tile(page, 'Travel day')).toHaveAttribute('data-observation', 'positive');
+  await button(page, 'Today').tap();
+  await button(page, 'No: Walking').tap();
+  await expect(tile(page, 'Walking')).toHaveAttribute('data-observation', 'negative');
+  await page.reload();
+  await expect(tile(page, 'Travel day')).toContainText('Unrecorded');
+  await expect(tile(page, 'Flight')).toHaveCount(0);
+  await nav(page, 'Insights');
+  await button(page, 'Patterns').tap();
+  await combo(page, 'Compare').selectOption('travel:travel-day');
+  await combo(page, 'With').selectOption('lifestyle:walking');
+  await expect(page.locator('.pattern-results')).toContainText('0 of 30 possible days');
+  await combo(page, 'When?').selectOption({ label: 'Following day' });
+  await expect(page.locator('.pattern-results')).toContainText('1 of 29 possible day pairs');
+  await button(page, 'Overview').tap();
+  await button(page, 'Filter').tap();
+  await combo(page, 'Tracker').selectOption('travel:travel-day');
+  await combo(page, 'Compare periods with').selectOption('lifestyle:walking');
+  const periods = page.locator('.period-comparison section');
+  await expect(periods).toHaveCount(2);
+  await expect(periods.first()).toContainText('1 Yes · 0 No');
+  await expect(periods.first()).toContainText('0 Yes · 1 No');
+  await expect(periods.last()).toContainText('16 unrecorded');
+});
+
+test('an abstinence challenge credits only explicit absence and restores it on Undo', async ({ page }) => {
+  await button(page, 'Add tracker').tap();
+  await page.getByRole('searchbox').fill('Alcohol');
+  await button(page, 'Add Alcohol').tap();
+  await button(page, 'Close dialog').tap();
+  await page.goto('challenges/');
+  await button(page, 'New challenge').tap();
+  await page.getByRole('button', { name: /^Alcohol-free days/ }).tap();
+  await button(page, 'Start challenge').tap();
+  await expect(tile(page, 'Alcohol-free days')).toBeVisible();
+  await nav(page, 'Today');
+  await expect(tile(page, 'Alcohol')).toContainText('0 of 14');
+  await button(page, 'No: Alcohol').tap();
+  await expect(tile(page, 'Alcohol')).toContainText('1 of 14');
+  await button(page, 'Yes: Alcohol').tap();
+  await expect(tile(page, 'Alcohol')).toContainText('0 of 14');
+  await button(page, 'Undo').tap();
+  await expect(tile(page, 'Alcohol')).toContainText('1 of 14');
+});

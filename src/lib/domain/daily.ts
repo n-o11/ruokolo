@@ -2,6 +2,7 @@ import type { LocalDate } from './local-date';
 import type { DailyObservation, LogEntry, TrackerDefinition } from './trackers';
 
 export interface DayDetails {
+  waterEnough?: boolean;
   date: LocalDate;
   note?: string;
   reviewed?: boolean;

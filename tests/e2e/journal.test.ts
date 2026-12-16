@@ -59,7 +59,7 @@ test('calendar edits backdated days, includes archived rows, and displays leap-y
   await seed(page);
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(page.getByRole('link', { name: /Mar 1, 2024.*Reviewed/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Tracker matrix' }).click();
+  await page.getByLabel('Calendar view').selectOption('matrix');
   const matrix = page.getByRole('region', { name: 'Scrollable tracker matrix' });
   await expect(matrix.getByRole('link', { name: /Water intake.*Mar 1, 2024.*0 L/ }).locator('.mark-number')).toHaveText('0');
   await expect(matrix.getByRole('link', { name: /Fruit.*Mar 4, 2024.*Unknown/ })).toBeVisible();
@@ -79,7 +79,7 @@ test('calendar edits backdated days, includes archived rows, and displays leap-y
   await expect(dialog.getByRole('button', { name: 'No', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('link', { name: 'Calendar', exact: true }).click();
-  await page.getByRole('button', { name: 'Annual overview' }).click();
+  await page.getByLabel('Calendar view').selectOption('annual');
   await page.getByRole('combobox', { name: 'Annual tracker' }).selectOption('food:fruit');
   const february = page.getByRole('region', { name: 'February' });
   await expect(february.locator('.day-mark')).toHaveCount(29);
@@ -112,6 +112,7 @@ test('insights separates records and events, handles uncertainty and filters per
   await page.getByRole('combobox', { name: 'Period' }).selectOption('custom');
   await page.getByLabel('From', { exact: true }).fill('2024-02-29');
   await page.getByLabel('To', { exact: true }).fill('2024-03-02');
+  await page.getByRole('button', { name: 'Filter' }).click();
   await page.getByRole('combobox', { name: 'Tracker group' }).selectOption('food');
   await page.getByRole('combobox', { name: 'Tracker', exact: true }).selectOption('food:fruit');
   await page.getByRole('button', { name: 'Open statistics for Fruit' }).click();
@@ -130,15 +131,18 @@ test('captures Calendar and Insights in both themes at mobile and desktop widths
     await page.setViewportSize({ width, height });
     await page.getByRole('link', { name: 'Calendar', exact: true }).click();
     await expect(page.locator('.month-grid')).toBeVisible();
-    if (size === 'desktop') await page.getByRole('button', { name: 'Tracker matrix' }).click();
+    if (size === 'desktop') await page.getByLabel('Calendar view').selectOption('matrix');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await page.screenshot({ path: output + '/calendar-' + size + '-' + scheme + '.png', animations: 'disabled' });
     }
     await page.getByRole('link', { name: 'Insights', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Tracker summaries' })).toBeVisible();
-    if (size === 'mobile') await page.getByRole('combobox', { name: 'Tracker group' }).selectOption('meals');
+    await expect(page.locator('.insight-tile').first()).toBeVisible();
+    if (size === 'mobile') {
+      await page.getByRole('button', { name: 'Filter' }).click();
+      await page.getByRole('combobox', { name: 'Tracker group' }).selectOption('meals');
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     if (size === 'mobile') {
       const contentHeight = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -162,7 +166,7 @@ test.describe('journal navigation without a service worker', () => {
         ' ' + (request.headers().referer ?? ''));
     });
     await seed(page);
-    await page.getByRole('button', { name: 'Tracker matrix' }).click();
+    await page.getByLabel('Calendar view').selectOption('matrix');
     const cell = page.getByRole('link', { name: /Headache.*Mar 9, 2024.*Yes/ });
     const href = await cell.getAttribute('href');
     expect(href).toContain('#journal?');
@@ -189,6 +193,7 @@ test.describe('journal navigation without a service worker', () => {
     await page.getByRole('link', { name: 'Challenges', exact: true }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Challenges', exact: true })).toBeVisible();
     await nav.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Data & backups' }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download JSON backup' }).click();
     await download;
@@ -216,14 +221,14 @@ test('Calendar marks entries that Patterns excludes as conflicting', async ({ pa
     } finally { db.close(); }
   });
   await page.reload();
-  await page.getByRole('button', { name: 'Tracker matrix' }).click();
+  await page.getByLabel('Calendar view').selectOption('matrix');
   const link = page.getByRole('link', { name: /Headache.*Mar 6, 2024.*Conflicting entries; excluded from Patterns/ });
   await expect(link).toHaveText('±');
 });
 
 test('a fragment link opens the historical tracker offline with an active service worker', async ({ page, context }) => {
   await seed(page);
-  await page.getByRole('button', { name: 'Tracker matrix' }).click();
+  await page.getByLabel('Calendar view').selectOption('matrix');
   const cell = page.getByRole('link', { name: /Headache.*Mar 9, 2024.*Yes/ });
   const href = new URL((await cell.getAttribute('href'))!, page.url());
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');

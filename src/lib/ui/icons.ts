@@ -96,18 +96,29 @@ import WineOff from 'lucide-svelte/icons/wine-off';
 import Zap from 'lucide-svelte/icons/zap';
 import type { TrackerDefinition } from '$lib/domain/trackers';
 
+import Luggage from 'lucide-svelte/icons/luggage';
+import Plane from 'lucide-svelte/icons/plane';
+import PlaneTakeoff from 'lucide-svelte/icons/plane-takeoff';
+import MapPin from 'lucide-svelte/icons/map-pin';
+import Clock3 from 'lucide-svelte/icons/clock-3';
+import Hotel from 'lucide-svelte/icons/hotel';
+import Repeat2 from 'lucide-svelte/icons/repeat-2';
+
 export {
   ArrowDown, ArrowRight, ArrowUp, BookOpen, CalendarDays, ChartNoAxesColumn, Check,
   ChevronDown, ChevronLeft, ChevronRight, Ellipsis, Flag, Minus, NotebookPen,
-  Plus, Search, Settings2, Shapes, Star, X
+  Leaf, Plus, Search, Settings2, Shapes, Star, X
 };
 
 export const groupIcons: Record<string, typeof Activity> = {
   food: Apple, meals: Utensils, symptoms: HeartPulse, medication: Pill,
-  lifestyle: Activity, menstruation: Droplet, abstinence: Leaf
+  lifestyle: Activity, menstruation: Droplet, abstinence: Leaf, travel: Luggage
 };
 
 const trackerIcons: Record<string, typeof Activity> = {
+  'travel:travel-day': Luggage, 'travel:flight': Plane, 'travel:long-haul-flight': PlaneTakeoff,
+  'travel:location-change': MapPin, 'travel:time-zone-change': Clock3,
+  'travel:hotel-stay': Hotel, 'travel:routine-change': Repeat2,
   'food:legumes': Bean,
   'food:nuts-and-seeds': Nut,
   'food:whole-grains': Wheat,

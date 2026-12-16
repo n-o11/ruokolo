@@ -19,8 +19,11 @@ const get = (name: string) => defaultTrackers.find(({ id }) => id === 'lifestyle
 const yes: Observation = { state: 'positive' };
 
 it('validates input and repeat policy for all predefined trackers', () => {
-  expect(defaultTrackers).toHaveLength(95);
-  expect(new Set(defaultTrackers.map(({ id }) => id)).size).toBe(95);
+  expect(defaultTrackers).toHaveLength(102);
+  const travel = defaultTrackers.filter(t => t.groupId === 'travel');
+  expect(travel).toHaveLength(7);
+  expect(travel.every(t => !t.enabled && acceptsPresence(t) && !allowsEvents(t))).toBe(true);
+  expect(new Set(defaultTrackers.map(({ id }) => id)).size).toBe(102);
   for (const tracker of defaultTrackers) {
     const [group, id] = tracker.id.split(':');
     const expected = group === 'lifestyle' ? typed[id] : undefined;

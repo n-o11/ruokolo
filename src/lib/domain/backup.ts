@@ -81,6 +81,7 @@ const challengeRules = shape({
 });
 
 const patternSide = shape({ trackerId: id, criterion: some(
+  shape({ kind: oneOf('auto') }),
   shape({ kind: oneOf('presence') }),
   shape({ kind: oneOf('levels'), levels: list(number) }),
   shape({ kind: oneOf('threshold'), operator: oneOf('below', 'atLeast'), value: nonnegative, unit: id })
@@ -97,7 +98,7 @@ const checks: { [K in keyof BackupData]: Check } = {
     food: shape({}, { name: string, categoryIds: list(id), facts: list(oneOf('animal-derived', 'added-sugar', 'soft-drink')) }),
     meal: shape({}, { ingredients: oneOf('known', 'partial', 'unknown'), occasion: oneOf('main', 'snack') })
   }),
-  days: shape({ date: localDate }, { note: string, reviewed: boolean }),
+  days: shape({ date: localDate }, { note: string, reviewed: boolean, waterEnough: boolean }),
   groups: shape({ id, name: id, order: number }, { collapsed: boolean }),
   settings: shape({ id: oneOf('preferences'), theme: oneOf('system', 'light', 'dark') }, {
     onboardingComplete: boolean, advancedControls: boolean, showPlantLogging: boolean, lastBackupAt: instant, backupReminderDays: oneOf(7, 30, 90),

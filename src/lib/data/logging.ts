@@ -18,6 +18,44 @@ async function checkAvoidance(date: LocalDate, trackerId: string) {
 
 export type Undo = () => Promise<boolean>;
 
+// This answer is a personal judgement. It never writes to the intake measurement.
+export function answerWater(date: LocalDate, answer: boolean): Promise<Undo> {
+  return db.transaction('rw', db.days, async () => {
+    const previous = (await db.days.get(date))?.waterEnough;
+    const written = previous === answer ? undefined : answer;
+    async function set(value: boolean | undefined) {
+      const row = await db.days.get(date);
+      if (value === undefined && !row?.note && row?.reviewed === undefined) await db.days.delete(date);
+      else await db.updateDay(date, { waterEnough: value });
+    }
+    await set(written);
+    return () => db.transaction('rw', db.days, async () => {
+      if ((await db.days.get(date))?.waterEnough !== written) return false;
+      await set(previous);
+      return true;
+    });
+  });
+}
+
+// A quick answer may change a plain daily claim, never an event or detailed value.
+export class ReviewEntry extends Error {}
+
+export function answerPresence(trackerId: string, date: LocalDate, answer: 'positive' | 'negative') {
+  return db.transaction('rw', db.dailyObservations, db.logEntries, db.days, async () => {
+    const day = await db.readDay(date);
+    const previous = day.observations.find(row => row.trackerId === trackerId);
+    const clearing = previous?.state === answer;
+    const assessment = assessAbstinence(trackerId, day);
+    if ((previous?.state === 'positive' && previous.value) || (clearing && previous?.note) ||
+        day.events.some(row => row.trackerId === trackerId || row.food?.categoryIds?.includes(trackerId)) ||
+        (assessment && ['uncertain', 'contradicted'].includes(assessment.status))) {
+      throw new ReviewEntry('Review the existing details before changing this answer.');
+    }
+    const undo = await changeObservation(trackerId, date, clearing ? undefined : { state: answer, note: previous?.note });
+    return { undo, clearing };
+  });
+}
+
 export function changeObservation(trackerId: string, date: LocalDate, value?: Observation): Promise<Undo> {
   return updateObservation(trackerId, date, () => value);
 }
@@ -92,7 +130,7 @@ export async function confirmNoSymptoms(date: LocalDate): Promise<Undo | undefin
     const previous = new Map(observations.map((record) => [record.trackerId, record]));
     const targets = trackers.filter((tracker) => tracker.enabled && !tracker.archived &&
       tracker.kind === 'presence' && (tracker.groupId === 'symptoms' || tracker.id.startsWith('symptoms:')) &&
-      !reported.has(tracker.id) && previous.get(tracker.id)?.state !== 'negative');
+      !reported.has(tracker.id) && !previous.has(tracker.id) && !events.some(event => event.trackerId === tracker.id));
     if (!targets.length) return undefined;
     await db.dailyObservations.bulkPut(targets.map(({ id }) => ({
       trackerId: id, date, state: 'negative', note: previous.get(id)?.note

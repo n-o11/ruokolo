@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { db } from '$lib/data/database';
   import type { TrackerGroup } from '$lib/domain/daily';
@@ -6,7 +7,7 @@
   import { starterTrackers } from '$lib/domain/first-experience';
   import { plantLogTrackerId } from '$lib/domain/plants';
   import type { TrackerDefinition } from '$lib/domain/trackers';
-  import { Plus, trackerIcon } from './icons';
+  import { trackerIcon } from './icons';
   import TrackerEditor from './TrackerEditor.svelte';
 
   let { trackers, groups }: { trackers: TrackerDefinition[]; groups: TrackerGroup[] } = $props();
@@ -16,28 +17,31 @@
   let custom = $state(false);
   let busy = $state(false);
   let error = $state('');
-  let lastAdded = $state('');
+  let status = $state('');
   const suggestions = [...starterTrackers, 'lifestyle:mood', 'lifestyle:sleep-duration', 'lifestyle:workout', 'meals:home-cooked-main-meals'];
-  let available = $derived(trackers.filter((tracker) => !tracker.enabled && !tracker.archived && tracker.id !== plantLogTrackerId));
+  const initial = untrack(() => suggestions.filter(id => trackers.some(t => t.id === id && !t.enabled && !t.archived)).slice(0, 5));
+  let available = $derived(trackers.filter((tracker) => !tracker.archived && tracker.id !== plantLogTrackerId)
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)));
   let search = $derived(query.trim().toLowerCase());
   let matches = $derived(available.filter((tracker) => (!group || tracker.groupId === group) &&
     (!search || tracker.name.toLowerCase().includes(search))));
   let shown = $derived(all || group || search ? matches :
-    suggestions.flatMap((id) => matches.filter((tracker) => tracker.id === id)).slice(0, 5));
+    initial.flatMap((id) => matches.filter((tracker) => tracker.id === id)).slice(0, 5));
 
   async function add(tracker: TrackerDefinition, newTracker = false) {
-    if (busy) return;
+    if (newTracker && busy) return;
     busy = true;
     error = '';
     try {
       await db.transaction('rw', db.trackers, db.settings, async () => {
         const current = await db.trackers.get(tracker.id) ?? tracker;
         if (current.archived) throw new Error('Restore archived trackers in Settings first.');
-        if (newTracker) await db.trackers.add({ ...current, enabled: true });
-        else await db.trackers.put({ ...current, enabled: true });
+        const enabled = newTracker || !current.enabled;
+        if (newTracker) await db.trackers.add({ ...current, enabled });
+        else await db.trackers.put({ ...current, enabled });
+        status = tracker.name + (enabled ? ' added to Today.' : ' removed from Today.');
         await db.updatePreferences({ onboardingComplete: true });
       });
-      lastAdded = tracker.name;
       custom = false;
     } catch {
       error = 'The tracker could not be added. If it is archived, restore it in Settings.';
@@ -65,8 +69,8 @@
     <ul class="plain-list add-trackers-list">
       {#each shown as tracker (tracker.id)}
         {@const Icon = trackerIcon(tracker)}
-        <li><button type="button" class="catalogue-choice" aria-label={'Add ' + tracker.name} disabled={busy} onclick={() => add(tracker)}>
-          <Icon size={17} /><span>{tracker.name}</span><Plus size={16} aria-hidden="true" />
+        <li><button type="button" class="catalogue-choice" aria-label={(tracker.enabled ? 'Remove ' : 'Add ') + tracker.name} aria-pressed={tracker.enabled} onclick={() => add(tracker)}>
+          <Icon size={17} /><span>{tracker.name}</span><i class="tracker-switch" aria-hidden="true"></i>
         </button></li>
       {/each}
     </ul>
@@ -78,5 +82,5 @@
     <a class="button" href={resolve('/settings') + '#trackers'}>Manage trackers</a>
   </div>
 {/if}
-{#if lastAdded}<p role="status">{lastAdded} added to Today.</p>{/if}
+<p class="sr-only" role="status">{status}</p>
 {#if error}<p role="alert">{error}</p>{/if}

@@ -1,6 +1,8 @@
 <script lang="ts">
   import { toggleDaily, deleteChallenge } from '$lib/data/challenges';
-  import { quickDaily } from '$lib/domain/challenges';
+  import { answerPresence, type Undo } from '$lib/data/logging';
+  import AnswerPair from './AnswerPair.svelte';
+  import { completedDays, lifetimeProgress, ongoingDaily, quickDaily, scheduleLabel } from '$lib/domain/challenges';
   import { resolve } from '$app/paths';
   import { journalFragment } from '$lib/domain/journal-navigation';
   import { displayNumber, type History } from '$lib/domain/analytics';
@@ -14,7 +16,7 @@
   import Sheet from './Sheet.svelte';
   import VeganWeek from './VeganWeek.svelte';
   import QuickPlantLog from './QuickPlantLog.svelte';
-  import { Ellipsis, Plus } from './icons';
+  import { Check, ChevronRight, Ellipsis, Plus, trackerIcon } from './icons';
   import { challengeSymbolIcons } from './challenge-icons';
 
   let { challenge, today, history, records, plants, trackers, edit, changeStatus }: {
@@ -25,8 +27,8 @@
   let shownStart = $state<LocalDate>();
   let logDate = $state<LocalDate>();
   let loggingPlants = $state(false);
+  let expanded = $state(false);
   let actionsOpen = $state(false);
-  let Icon = $derived(challengeSymbolIcons[challenge.symbol]);
   let periods = $derived.by(() => {
     const inactiveFrom = challenge.status !== 'active' ? challenge.breaks.at(-1)?.start : undefined;
     return [...challengePeriods(challenge.revisions, today)].filter(({ start }) => !inactiveFrom || start < inactiveFrom);
@@ -42,11 +44,27 @@
     period.rules.source.trackerId === 'abstinence:vegan-day' && period.rules.recurrence === 'week'));
   let source = $derived(period?.rules.source);
   let linked = $derived(source && 'trackerId' in source ? trackers.find(({ id }) => id === source.trackerId) : undefined);
+  let Icon = $derived(linked && ['circle','square','water'].includes(challenge.symbol) ? trackerIcon(linked) : challengeSymbolIcons[challenge.symbol]);
   let pending = $derived(challenge.revisions.find((revision, index) => index > 0 && revision.effective > today &&
     !sameRules(revision.rules, challenge.revisions[index - 1].rules)));
 
   let error = $state('');
-  let overall = $derived(challenge.revisions.at(-1)!.rules);
+  let lifetime = $derived(period && lifetimeProgress(rows, period.rules));
+
+  let reverse = $state<Undo>();
+  async function answer(value: 'positive' | 'negative') {
+    if (!linked) return;
+    error = '';
+    try { reverse = (await answerPresence(linked.id, today, value)).undo; }
+    catch (issue) { error = issue instanceof Error ? issue.message : 'Review this entry in the journal.'; }
+  }
+
+  async function undoAnswer() {
+    try {
+      if (reverse && !await reverse()) error = 'This entry has changed. Review it in your journal.';
+      reverse = undefined;
+    } catch { error = 'Review the latest entry before undoing.'; }
+  }
 
   async function toggle(date: LocalDate) {
     error = '';
@@ -73,10 +91,12 @@
 
 <article class="challenge-card" aria-label={challenge.name} style:--challenge-color={challenge.color}>
   <header class="challenge-heading">
-    <h2><Icon size={20} aria-hidden="true" /> {challenge.name}</h2>
+    <h2><button class="text-button" aria-expanded={expanded} onclick={() => { expanded = !expanded; }}>
+      <span class="challenge-symbol"><Icon size={20} aria-hidden="true" /></span> {challenge.name} <ChevronRight size={16} />
+    </button></h2>
     <div class="actions">
       {#if challenge.status !== 'active'}<span class="challenge-status">{progressLabels[challenge.status]}</span>{/if}
-      <details class="challenge-menu" bind:open={actionsOpen}>
+      {#if expanded}<details class="challenge-menu" bind:open={actionsOpen}>
         <summary class="icon-button" aria-label={'Actions for ' + challenge.name}><Ellipsis size={21} /></summary>
         <div class="menu-items">
           <button type="button" aria-label={'Edit ' + challenge.name} onclick={() => { actionsOpen = false; edit(); }}>Edit</button>
@@ -89,33 +109,66 @@
           {/if}
           <button type="button" onclick={remove}>Delete</button>
         </div>
-      </details>
+      </details>{/if}
     </div>
   </header>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if row && period}
     {@const { result } = row}
     {@const kind = period.rules.kind}
-    <p class="challenge-period">{label(period)}</p>
+    {@const overall = period.rules}
+    {@const cumulative = ongoingDaily(period)}
+    <p class="challenge-period">{scheduleLabel(period)} · {label(period)}</p>
     {@const current = result.cells.find(cell => cell.date === today)}
     {@const actionable = current && challenge.status === 'active'}
     {@const largeVisual = challenge.style === 'calendar'
       ? (period.end ? dayCount({ start: period.start, end: period.end }) : result.cells.length) > 7
       : challenge.style !== 'bar' && result.target > 7 && kind !== 'limit'}
     <div class="challenge-numbers">
-      <strong>{displayNumber(result.total)} <span>/ {displayNumber(result.target)}{period.rules.unit && kind !== 'minimum' ? ' ' + period.rules.unit : ''}</span></strong>
-      {#if actionable && quickDaily(period.rules)}
-        <button type="button" class:primary={!current?.achieved} onclick={() => toggle(today)}>{current?.achieved ? 'Undo today' : 'Complete today'}</button>
+      {#if cumulative}
+        <strong>{completedDays(result.total)}</strong>
+      {:else}
+        <strong>{displayNumber(result.total)} <span>/ {displayNumber(result.target)}{period.rules.unit && kind !== 'minimum' ? ' ' + period.rules.unit : ''}</span></strong>
+      {/if}
+      {#if actionable && linked && !linked.archived && quickDaily(period.rules) && source?.kind === 'tracker' && kind !== 'abstinence'}
+        <AnswerPair name={linked.name} state={current?.state} {answer} />
+      {:else if actionable && linked && kind === 'abstinence' && source?.kind === 'tracker'}
+        {#if linked.id === 'food:alcohol' && !linked.archived && (current?.achieved || current?.state === 'missing')}
+          <button type="button" class:primary={!current?.achieved} onclick={() => current?.achieved && reverse ? undoAnswer() : answer('negative')}>
+            {current?.achieved ? 'Undo alcohol-free day' : 'Mark alcohol-free'}
+          </button>
+        {:else}
+          <a class="text-button" href={resolve('/') + journalFragment(today, linked.id)}>{linked.id === 'food:alcohol' ? 'Review alcohol entry' : 'Review ' + linked.name}</a>
+        {/if}
+      {:else if actionable && quickDaily(period.rules)}
+        <button type="button" class:primary={!current?.achieved} onclick={() => toggle(today)}><Check size={17} class={current?.achieved ? 'check-saved' : ''}/>{current?.achieved ? 'Undo today' : 'Complete today'}</button>
       {:else if actionable && linked}
         <a class="text-button" href={resolve('/') + journalFragment(today, linked.id)}>Log {linked.name}</a>
       {:else if actionable && source?.kind === 'plants'}
-        <button type="button" class="primary" onclick={() => { loggingPlants = true; }}><Plus size={17} /> Log plants</button>
+        <button type="button" class="primary" onclick={() => { loggingPlants = true; }}><Plus size={17} /> Add plants</button>
       {:else if actionable && source?.kind === 'manual'}
         <button type="button" class="primary" onclick={() => { logDate = today; }}>Record progress</button>
-      {:else}
+      {:else if challenge.status === 'active'}
         <span class="challenge-status">{progressLabels[result.status]}</span>
       {/if}
     </div>
+    {#if !expanded && !cumulative}
+      <div class="progress-track"><span style:width={Math.min(100, 100 * result.total / Math.max(1, result.target)) + '%'}></span></div>
+    {/if}
+    {#if lifetime && (overall.recurrence === 'week' || rows.length > 1)}
+      <small class="challenge-source lifetime">
+        Lifetime · {displayNumber(lifetime.total)} {lifetime.unit}
+        {#if overall.recurrence === 'week' || lifetime.weeksReached}
+          {' · '}{lifetime.weeksReached} weekly {lifetime.weeksReached === 1 ? 'target' : 'targets'} met
+        {/if}
+      </small>
+    {/if}
+    {#if !expanded}
+      {#if linked}<small class="challenge-source">{#if kind === 'abstinence' && source?.kind === 'tracker'}Saves No for {linked.name} in your journal{:else}{linked.name} · From journal{/if}</small>{/if}
+    {/if}
+    {#if reverse && !(linked?.id === 'food:alcohol' && kind === 'abstinence' && current?.achieved)}<button class="text-button" onclick={undoAnswer}>Undo answer</button>{/if}
+    {#if error && linked}<a href={resolve('/') + journalFragment(today, linked.id)}>{linked.id === 'food:alcohol' ? 'Review alcohol entry' : 'Review ' + linked.name}</a>{/if}
+    {#if expanded}
     {#if source?.kind === 'dietary' && source.trackerId === 'abstinence:vegan-day' && period.rules.recurrence === 'week'}
       <VeganWeek start={period.start} {today} {history} />
     {:else if largeVisual}
@@ -123,12 +176,12 @@
     {:else}
       <ChallengeVisual {challenge} {period} {result} {today} edit={selectDay} />
     {/if}
-    <details class="journal-picker challenge-details">
-      <summary>Challenge details</summary>
+    <div class="challenge-details">
+
       {#if largeVisual}
         <ChallengeVisual {challenge} {period} {result} {today} edit={selectDay} />
       {/if}
-      <p class="journal-key">{progressLabels[result.status]} &middot; {overall.recurrence === 'once' ? overall.end ? 'Fixed duration' : 'Ongoing' : 'Calendar ' + overall.recurrence}</p>
+      <p class="journal-key">{progressLabels[result.status]}</p>
       {#if overall.recurrence !== 'once'}
         <p class="journal-key">Overall &middot; {formatDate(overall.start)} &ndash; {overall.end ? formatDate(overall.end) : 'Open-ended'}</p>
       {/if}
@@ -154,6 +207,7 @@
     {#if source?.kind === 'plants'}
       <section class="plant-results" aria-label="Plant diversity">
         <h3>Counted plants</h3>
+        <p class="journal-key">Each identified source, including edible fungi, counts once per period. Products from the same source count together.</p>
         <p class="journal-key">Each identified plant counts once per period, including herbs and spices. This is Ruokolo’s counting convention.</p>
         {#if result.diversity.length}
           <p class="journal-key">
@@ -180,7 +234,7 @@
         {/if}
         <p class="journal-key">Weekly average: {measuredWeeks.length ? displayNumber(measuredWeeks.reduce((sum, item) => sum + item.result.total, 0) / measuredWeeks.length) : '—'}
           · Highest weekly diversity: {Math.max(0, ...rows.filter(({ period }) => period.rules.source.kind === 'plants' && period.rules.recurrence === 'week').map(({ result }) => result.total))}
-          · Completed weekly targets: {plantWeeks.filter(({ result }) => result.status === 'reached').length}</p>
+        </p>
         <p class="journal-key">The average uses {measuredWeeks.length} completed {measuredWeeks.length === 1 ? 'week' : 'weeks'} with identified plants.</p>
       </section>
     {/if}
@@ -194,21 +248,21 @@
             {/each}
           </ul>
         {:else}<p>No confirmed vegan days in this period.</p>{/if}
-        <p class="journal-key">{veganWeeks.reduce((sum, item) => sum + item.result.total, 0)} confirmed vegan days across weekly periods
-          · {veganWeeks.filter(({ result }) => result.closed && result.status === 'reached').length} completed weekly targets</p>
+        <p class="journal-key">{veganWeeks.reduce((sum, item) => sum + item.result.total, 0)} confirmed vegan days across weekly periods</p>
       </section>
     {/if}
-    </details>
+    </div>
+    {/if}
   {/if}
 
-  {#if rows.length > 1}
+  {#if expanded && rows.length > 1}
     <details class="journal-picker challenge-history">
       <summary>Challenge history</summary>
       <ul class="plain-list">
         {#each [...rows].reverse() as entry (entry.period.start)}
           <li><button type="button" aria-pressed={period?.start === entry.period.start}
             onclick={() => { shownStart = entry.period.start; }}>
-            <span>{label(entry.period)}</span><strong>{displayNumber(entry.result.total)} / {displayNumber(entry.result.target)}</strong>
+            <span>{label(entry.period)}</span><strong>{ongoingDaily(entry.period) ? completedDays(entry.result.total) : displayNumber(entry.result.total) + ' / ' + displayNumber(entry.result.target)}</strong>
             <small>{progressLabels[entry.result.status]}</small>
           </button></li>
         {/each}
@@ -218,7 +272,7 @@
 </article>
 
 {#if loggingPlants}
-  <Sheet title="Log plants" close={() => { loggingPlants = false; }}>
+  <Sheet title="Add plants" done close={() => { loggingPlants = false; }}>
     <QuickPlantLog {today} close={() => { loggingPlants = false; }} />
   </Sheet>
 {/if}

@@ -5,6 +5,7 @@
     { state: 'negative', mark: '−', label: 'No' },
     { state: 'unknown', mark: '?', label: 'Unknown' },
     { state: 'missing', mark: '·', label: 'Not recorded' },
+    { state: 'conflict', mark: '±', label: 'Conflict' },
     { state: 'future', mark: '◌', label: 'Future' }
   ];
 </script>

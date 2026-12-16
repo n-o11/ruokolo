@@ -1,4 +1,4 @@
-import { assessAbstinence, isMealOrigin, type DayDetails, type DaySnapshot } from './daily';
+import { sortTrackers, type TrackerGroup, assessAbstinence, isMealOrigin, type DayDetails, type DaySnapshot } from './daily';
 import { shiftLocalDate, type LocalDate } from './local-date';
 import { dayCount, type DateRange } from './periods';
 import type { DailyObservation, LogEntry, ObservationState, ObservationValue, TrackerDefinition } from './trackers';
@@ -70,6 +70,7 @@ export function trackerDay(history: History, definition: string | TrackerDefinit
   }
   if (date > today) state = 'future';
   return {
+    waterEnough: trackerId === 'lifestyle:water-intake' ? day.details?.waterEnough : undefined,
     state, recorded: Boolean(observation || events.length), assessment, conflicting,
     label: incomplete ? 'Needs a value' : label, incomplete,
     eventCount: counted.length, value: tracker ? numericInput(tracker, observation) : numeric(observation),
@@ -116,6 +117,7 @@ export function summarizeTracker(history: History, definition: string | TrackerD
     ? ratingLabels(tracker.kind === 'rating' ? tracker : { ...tracker, kind: 'severity' }) : [];
   const distribution = labels.map((label) => ({ label, count: 0 }));
   let incomplete = 0, unmeasured = 0;
+  let enoughWater = 0, notEnoughWater = 0;
   const end = today < range.end ? today : range.end;
   const days = dayCount({ start: range.start, end });
   let positive = 0, negative = 0, unknown = 0, events = 0, observed = 0, longest = 0, consecutive = 0;
@@ -137,6 +139,8 @@ export function summarizeTracker(history: History, definition: string | TrackerD
   for (const date of [...history.keys()].filter((date) => date >= range.start && date <= end).sort()) {
     const cell = trackerDay(history, definition, date, today);
     if (cell.recorded) observed++;
+    if (cell.waterEnough === true) enoughWater++;
+    if (cell.waterEnough === false) notEnoughWater++;
     if (cell.incomplete) incomplete++;
     if (cell.value?.measure === 'rating' || cell.value?.measure === 'severity') {
       const bucket = distribution[cell.value.amount - 1];
@@ -155,19 +159,23 @@ export function summarizeTracker(history: History, definition: string | TrackerD
     if (cell.value) add(cell.value, 'Daily values');
     for (const value of cell.eventValues) add(value, 'Event values');
   }
-  return { days, observed, unmeasured, positive, negative, unknown, missing: days - positive - negative - unknown, incomplete, distribution, events, longest, values: [...values.values()] };
+  return { days, observed, enoughWater, notEnoughWater, unmeasured, positive, negative, unknown, missing: days - positive - negative - unknown, incomplete, distribution, events, longest, values: [...values.values()] };
 }
 
-export function historicalTrackers(trackers: TrackerDefinition[], history: History) {
+export function historicalTrackers(trackers: TrackerDefinition[], history: History, groups?: TrackerGroup[]) {
   const used = new Set<string>();
   for (const day of history.values()) {
+    if (day.details?.waterEnough !== undefined) used.add('lifestyle:water-intake');
     for (const record of day.observations) used.add(record.trackerId);
     for (const record of day.events) {
       used.add(record.trackerId);
       for (const id of record.food?.categoryIds ?? []) used.add(id);
     }
   }
-  return trackers.filter((tracker) => (tracker.enabled && !tracker.archived) || used.has(tracker.id));
+  const visible = trackers.filter((tracker) => (tracker.enabled && !tracker.archived) || used.has(tracker.id));
+  if (!groups) return visible;
+  const order = new Map(groups.map(({ id }, index) => [id, index]));
+  return visible.sort((a, b) => (order.get(a.groupId) ?? groups.length) - (order.get(b.groupId) ?? groups.length) || sortTrackers(a, b));
 }
 
 export function summarizeGroup(history: History, ids: string[], range: DateRange, today: LocalDate) {

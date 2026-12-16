@@ -4,7 +4,10 @@ const primary = (page: Page) => page.getByRole('navigation', { name: 'Primary' }
 const nav = (page: Page, name: string) => primary(page).getByRole('link', { name, exact: true }).click();
 const interest = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const tiles = (page: Page) => page.locator('.tracker-tile');
-const addTracker = (page: Page) => page.getByRole('button', { name: 'Add tracker', exact: true }).click();
+const addTracker = async (page: Page) => {
+  await page.getByRole('button', { name: 'Day options' }).click();
+  await page.getByRole('button', { name: 'Add tracker', exact: true }).click();
+};
 
 async function capture(page: Page, name: string) {
   await page.evaluate((scrollTop) => {
@@ -38,7 +41,7 @@ for (const profile of [
     await expect(heading).toHaveCount(0);
     await expect(tiles(page)).toHaveCount(profile.count);
     await expect(page.getByRole('article', { name: 'Regular medication' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Log plants', exact: true })).toHaveCount(profile.id === 'C' ? 1 : 0);
+    await expect(page.getByRole('button', { name: 'Add plants', exact: true })).toHaveCount(profile.id === 'C' ? 1 : 0);
     const fruit = page.getByRole('article', { name: 'Fruit', exact: true });
     await expect(fruit).toHaveAttribute('data-observation', 'missing');
     await fruit.getByRole('button', { name: 'Yes: Fruit' }).click();
@@ -77,11 +80,13 @@ for (const profile of [
     await expect(picker.getByRole('status')).toHaveText('Synthetic reading added to Today.');
     await picker.getByRole('button', { name: 'Close dialog' }).click();
     await nav(page, 'Settings');
+    await page.getByRole('link', { name: /My trackers/ }).click();
     await page.getByRole('checkbox', { name: 'Show advanced controls' }).check();
+    await nav(page, 'Settings');
     await page.getByLabel('Theme', { exact: true }).selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('link', { name: 'Challenges', exact: true }).click();
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'New challenge', exact: true }).click();
     await page.getByRole('button', { name: /^Daily exercise/ }).click();
     await page.getByRole('button', { name: 'Start challenge' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -90,9 +95,11 @@ for (const profile of [
     await expect(primary(page).getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
     await expect(primary(page).getByRole('link')).toHaveCount(5);
     await page.reload();
-    await expect(page.getByRole('region', { name: 'Daily challenges' })
-      .getByRole('article', { name: 'Daily exercise' })).toBeVisible();
-    await expect(tiles(page)).toHaveCount(11);
+    const workout = page.getByRole('article', { name: 'Workout', exact: true });
+    await expect(workout).toContainText('Daily exercise');
+    await expect(workout.getByRole('button', { name: 'No: Workout' })).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Daily exercise', exact: true })).toHaveCount(0);
+    await expect(tiles(page)).toHaveCount(10);
     await expect(fruit).toHaveAttribute('data-observation', 'positive');
     await expect(primary(page).getByRole('link', { name: 'Challenges' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Synthetic reading' })).toBeVisible();
@@ -139,11 +146,11 @@ test('skips with four trackers and can activate plant diversity from Settings', 
   await page.getByRole('button', { name: 'Skip setup' }).click();
   await expect(tiles(page)).toHaveCount(4);
   await expect(page.getByRole('article', { name: 'Sleep duration' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Log plants' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Add plants' })).toHaveCount(0);
   await nav(page, 'Settings');
   await page.getByRole('checkbox', { name: /Show plant logging/ }).check();
   await nav(page, 'Today');
-  await expect(page.getByRole('button', { name: 'Log plants' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add plants' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 

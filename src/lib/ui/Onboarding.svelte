@@ -46,7 +46,7 @@
 
 <section class="onboarding first-experience">
   <h1>What matters to you?</h1>
-  <p>Start with what interests you. You can always add more later.</p>
+  <p>Understand how your lifestyle affects your health.</p>
   <div class="interest-grid" role="group" aria-label="Interests">
     {#each options as { id, name, description, icon: Icon } (id)}
       <button type="button" class="interest-choice" aria-label={name} aria-describedby={'interest-' + id}
@@ -54,7 +54,7 @@
         onclick={() => { interests = interests.includes(id) ? interests.filter((value) => value !== id) : [...interests, id]; }}>
         <span class="interest-icon"><Icon size={20} strokeWidth={1.8} /></span>
         <span><strong>{name}</strong><small id={'interest-' + id}>{description}</small></span>
-        {#if interests.includes(id)}<Check size={18} aria-hidden="true" />{/if}
+        <span class="interest-mark" aria-hidden="true">{#if interests.includes(id)}<Check size={16} strokeWidth={3} />{/if}</span>
       </button>
     {/each}
   </div>

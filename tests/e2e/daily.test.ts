@@ -47,14 +47,16 @@ test('onboards, backdates a touch observation and persists all four states and r
   await expect(tracker(page, 'Fruit')).toBeVisible();
   await expect(tracker(page, 'Eggs')).toHaveCount(0);
   const today = await page.getByLabel('Log date').inputValue();
+  await page.getByRole('button', { name: 'Day options' }).click();
   await page.getByRole('button', { name: 'Previous week' }).click();
   const prior = await page.getByLabel('Log date').inputValue();
   expect(prior < today).toBe(true);
+  await page.getByRole('button', { name: 'Day options' }).click();
   await page.getByRole('button', { name: 'Next week' }).click();
   await expect(page.getByLabel('Log date')).toHaveValue(today);
+  await page.getByRole('button', { name: 'Day options' }).click();
   await page.getByRole('button', { name: 'Previous week' }).click();
-  const dayButtons = page.locator('.week-days').getByRole('button');
-  await dayButtons.first().click();
+  await page.getByRole('button', { name: 'Previous day' }).click();
   const date = await page.getByLabel('Log date').inputValue();
   expect(date < today).toBe(true);
 
@@ -71,12 +73,12 @@ test('onboards, backdates a touch observation and persists all four states and r
     await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
   await closeSheet(page);
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await page.getByLabel('Day note', { exact: true }).fill('Synthetic test note');
   await page.getByRole('button', { name: 'Save day note' }).click();
   await expect(page.getByText('Day note saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Finish day' }).click();
-  await expect(page.locator('.day-notes summary')).toContainText('Reviewed');
+  await page.getByRole('button', { name: 'Mark reviewed' }).click();
+  await expect(page.locator('.day-footer')).toContainText('Reviewed');
   await expect(tracker(page, 'Vegetables')).toHaveAttribute('data-observation', 'missing');
 
   await page.reload();
@@ -84,13 +86,13 @@ test('onboards, backdates a touch observation and persists all four states and r
   await expect(fruit).toHaveAttribute('data-observation', 'missing');
   await page.getByLabel('Log date').fill(date);
   await expect(fruit).toHaveAttribute('data-observation', 'unknown');
-  await page.locator('.day-notes summary').click();
+  await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await expect(page.getByLabel('Day note', { exact: true })).toHaveValue('Synthetic test note');
-  await expect(page.locator('.day-notes summary')).toContainText('Reviewed');
+  await expect(page.locator('.day-footer')).toContainText('Reviewed');
 });
 
 test('configures a custom tracker and preserves repeat events and explicit zero after archiving', async ({ page }) => {
-  await page.goto('settings/');
+  await page.goto('settings/#trackers');
   await page.getByRole('button', { name: 'Create custom tracker' }).click();
   await sheet(page).getByRole('textbox', { name: 'Name', exact: true }).fill('Practice journal');
   await sheet(page).getByLabel('Tracking type').selectOption('count');
@@ -130,11 +132,13 @@ test('configures a custom tracker and preserves repeat events and explicit zero 
   await closeSheet(page);
 
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await actions(page, 'Practice journal');
   await page.getByRole('button', { name: 'Archive Practice journal' }).click();
   await nav(page, 'Today');
   await expect(log).toHaveCount(0);
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('button', { name: 'Restore Practice journal' }).click();
   await actions(page, 'Practice journal');
   await page.getByRole('button', { name: 'Enable Practice journal' }).click();
@@ -154,7 +158,7 @@ test('configures a custom tracker and preserves repeat events and explicit zero 
 });
 
 test('persists grouping, favourite order, colour, collapse and disabled state', async ({ page }) => {
-  await page.goto('settings/');
+  await page.goto('settings/#trackers');
   await enable(page, 'Food & drinks', ['Fruit', 'Vegetables', 'Eggs']);
   await actions(page, 'Vegetables');
   await page.getByRole('button', { name: 'Move Vegetables up' }).click();
@@ -180,6 +184,7 @@ test('persists grouping, favourite order, colour, collapse and disabled state', 
   await page.getByRole('button', { name: 'Personal habits' }).click();
   await expect(tracker(page, 'Fruit')).toBeVisible();
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await actions(page, 'Fruit');
   await page.getByRole('button', { name: 'Disable Fruit' }).click();
   await nav(page, 'Today');
@@ -187,7 +192,7 @@ test('persists grouping, favourite order, colour, collapse and disabled state', 
 });
 
 test('keeps multiple meal origins and reports uncertainty and food conflicts separately', async ({ page }) => {
-  await page.goto('settings/');
+  await page.goto('settings/#trackers');
   await enable(page, 'Food & drinks', ['Dairy', 'Fruit']);
   await enable(page, 'Meal origin & ingredient knowledge', ['Home-cooked meals', 'Takeaway/delivery']);
   await enable(page, 'Abstinence & dietary patterns', ['Vegan day', 'Dairy-free']);
@@ -237,14 +242,14 @@ test('keeps multiple meal origins and reports uncertainty and food conflicts sep
 });
 
 test('scopes the symptom shortcut to enabled trackers and preserves reported symptoms', async ({ page }) => {
-  await page.goto('settings/');
+  await page.goto('settings/#trackers');
   await enable(page, 'Symptoms & wellbeing', ['Headache', 'Cough']);
   await enable(page, 'Activity & lifestyle', ['Yoga']);
   await nav(page, 'Today');
-  await page.locator('.day-notes summary').click();
-  await expect(page.getByText('No symptoms recorded yet', { exact: true })).toBeVisible();
+  await expect(tracker(page, 'Headache')).toHaveAttribute('data-observation', 'missing');
   await tracker(page, 'Headache').getByRole('button', { name: 'Yes: Headache' }).click();
-  await expect(page.getByText('1 symptom reported', { exact: true })).toBeVisible();
+  await expect(tracker(page, 'Headache')).toHaveAttribute('data-observation', 'positive');
+  await page.getByRole('button', { name: 'Day options' }).click();
   await page.getByRole('button', { name: 'Confirm symptom absence', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Confirm no symptoms' }).click();
   await expect(tracker(page, 'Headache')).toHaveAttribute('data-observation', 'positive');
@@ -258,6 +263,7 @@ test('checks off a snack-free day and prevents a contradictory snack log', async
   await page.goto('./');
   await page.getByRole('button', { name: 'Skip setup' }).click();
   await nav(page, 'Settings');
+  await page.getByRole('link', { name: /My trackers/ }).click();
   await enable(page, 'Abstinence & dietary patterns', ['Snack-free']);
   await enable(page, 'Food & drinks', ['Chips & salty snacks']);
   await nav(page, 'Today');

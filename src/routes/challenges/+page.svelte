@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import { onMount } from 'svelte';
   import { liveQuery } from 'dexie';
   import { changeChallengeStatus, readChallenges } from '$lib/data/challenges';
@@ -8,15 +9,18 @@
   import ChallengeCard from '$lib/ui/ChallengeCard.svelte';
   import ChallengeEditor from '$lib/ui/ChallengeEditor.svelte';
   import Sheet from '$lib/ui/Sheet.svelte';
-  import { BookOpen, ChevronRight, Plus } from '$lib/ui/icons';
+  import { ChartNoAxesColumn, ChevronRight, Plus } from '$lib/ui/icons';
   import { templateIcon } from '$lib/ui/challenge-icons';
 
   let board = $state.raw<Awaited<ReturnType<typeof readChallenges>>>();
   let today = $state<LocalDate>();
-  let tab = $state<'active' | 'templates' | 'archived'>('active');
+  let tab = $state<ChallengeStatus>('active');
+  let choosing = $state(false);
+  const featured = ['alcohol-days', 'meditation', 'water', 'plants', 'exercise'];
   let dialog = $state<{ template?: Template; challenge?: Challenge }>();
   let error = $state('');
-  const sections = [...new Set(templates.map(({ section }) => section))];
+  const choices = templates.filter(({ id }) => id !== 'custom' && !featured.includes(id));
+  const sections = [...new Set(choices.map(({ section }) => section))];
 
   onMount(() => {
     today = toLocalDate();
@@ -31,6 +35,7 @@
     if (!today) return;
     try {
       await changeChallengeStatus(id, status, today);
+      if (status === 'paused') tab = 'paused';
     } catch { error = 'The challenge status could not be saved.'; }
   }
 </script>
@@ -38,33 +43,18 @@
 <svelte:head><title>Challenges · Ruokolo</title></svelte:head>
 <div class="section-heading">
   <h1>Challenges</h1>
-  <button type="button" class="primary" disabled={!board} onclick={() => { dialog = {}; }}><Plus size={18} /> New challenge</button>
+  <button type="button" class="text-button" disabled={!board} onclick={() => choosing = true}><Plus size={18} /> New challenge</button>
 </div>
-<div class="view-switch actions" role="group" aria-label="Challenge views">
-  <button type="button" aria-pressed={tab === 'active'} onclick={() => { tab = 'active'; }}>Active</button>
-  <button type="button" aria-pressed={tab === 'templates'} onclick={() => { tab = 'templates'; }}>Templates</button>
-  <button type="button" aria-pressed={tab === 'archived'} onclick={() => { tab = 'archived'; }}>Archived</button>
+<div class="view-switch actions" role="group" aria-label="Challenge status">
+  {#each ['active','paused','archived'] as status}
+    <button type="button" aria-pressed={tab === status} onclick={() => tab = status as ChallengeStatus}>
+      {status.charAt(0).toUpperCase() + status.slice(1)}
+    </button>
+  {/each}
 </div>
 {#if error}<p role="alert">{error}</p>{/if}
 {#if board && today}
-  {#if tab === 'templates'}
-    <p class="journal-key"><BookOpen size={17} /> Templates are editable examples for your own journal.</p>
-    {#each sections as section (section)}
-      <section class="journal-panel">
-        <h2>{section}</h2>
-        <div class="template-grid">
-          {#each templates.filter((template) => template.section === section) as template (template.id)}
-            {@const Icon = templateIcon(template, board.trackers)}
-            <button type="button" class="template-choice" onclick={() => { dialog = { template }; }}>
-              <span class="template-symbol"><Icon size={22} /></span>
-              <span class="template-text"><strong>{template.name}</strong><small>{template.description}</small></span><ChevronRight size={17} />
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/each}
-  {:else}
-    {@const challenges = board.challenges.filter(({ status }) => tab === 'archived' ? status === 'archived' : status !== 'archived')}
+    {@const challenges = board.challenges.filter(({ status }) => status === tab)}
     {#if challenges.length}
       <div class="challenge-grid">
         {#each challenges as challenge (challenge.id)}
@@ -75,16 +65,45 @@
       </div>
     {:else}
       <section class="panel">
-        <h2>{tab === 'active' ? 'No active challenges' : 'No archived challenges'}</h2>
-        {#if tab === 'active'}<button type="button" onclick={() => { tab = 'templates'; }}>Browse templates</button>{/if}
+        <h2>No {tab} challenges</h2>
+
       </section>
     {/if}
-  {/if}
-  {#if dialog}
+  <a class="patterns-link" href={resolve('/insights') + '#patterns'}><ChartNoAxesColumn size={18}/> Explore patterns in Insights</a>
+  {#if choosing}
+    <Sheet title="New challenge" close={() => choosing = false}>
+      <div class="challenge-picker">
+        <h2>What would you like to do?</h2>
+        <p>Choose a habit to explore in your journal.</p>
+        <button type="button" class="template-choice primary" onclick={() => { choosing = false; dialog = {}; }}>
+          <Plus size={20} /><span class="template-text"><strong>Custom challenge</strong><small>Link a habit to a tracker or log it yourself</small></span><ChevronRight size={17} />
+        </button>
+        {#snippet choice(template: Template)}
+          {@const Icon = templateIcon(template, board!.trackers)}
+          <button type="button" class="template-choice" onclick={() => { choosing = false; dialog = { template }; }}>
+            <span class="template-symbol"><Icon size={20} /></span>
+            <span class="template-text"><strong>{template.name}</strong><small>{template.description}</small></span><ChevronRight size={17} />
+          </button>
+        {/snippet}
+        {#each featured as id}
+          {@render choice(templates.find(template => template.id === id)!)}
+        {/each}
+        <details class="journal-picker">
+          <summary>More challenges</summary>
+          {#each sections as section}
+            <h3>{section}</h3>
+            {#each choices.filter(template => template.section === section) as template (template.id)}
+              {@render choice(template)}
+            {/each}
+          {/each}
+        </details>
+      </div>
+    </Sheet>
+  {:else if dialog}
     <Sheet title={dialog.challenge ? 'Edit challenge' : dialog.template?.name ?? 'New challenge'} close={() => { dialog = undefined; }}>
       <ChallengeEditor challenge={dialog.challenge} template={dialog.template} trackers={board.trackers} {today}
         close={(saved) => {
-          if (saved && dialog?.challenge?.status !== 'archived') tab = 'active';
+          if (saved) tab = dialog?.challenge?.status ?? 'active';
           dialog = undefined;
         }} />
     </Sheet>
