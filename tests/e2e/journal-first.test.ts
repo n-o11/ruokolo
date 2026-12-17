@@ -10,7 +10,14 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
   await page.goto('./');
   await expect(page.getByText('Understand how your lifestyle affects your health.')).toBeVisible();
-  await button(page, 'Skip setup').tap();
+  await button(page, 'Food & Drinks').tap();
+  await button(page, 'Get started').tap();
+  await button(page, 'Add tracker').tap();
+  await page.getByRole('searchbox').fill('Walking');
+  await button(page, 'Add Walking').tap();
+  await page.getByRole('dialog',{name:'Walking',exact:true}).getByRole('button',{name:'Save tracker'}).tap();
+  await expect(page.getByRole('dialog',{name:'Walking',exact:true})).toHaveCount(0);
+  await button(page, 'Close dialog').tap();
   await expect(tile(page, 'Walking')).toBeVisible();
 });
 
@@ -25,7 +32,7 @@ test('direct corrections distinguish negative, unknown and blank and undo on a p
   await button(page, 'Undo').tap();
   await expect(fruit).toHaveAttribute('data-observation', 'negative');
   await button(page, 'Details for Fruit').tap();
-  await button(page, 'Unknown').tap();
+  await button(page, "I don't know").tap();
   await button(page, 'Close dialog').tap();
   await expect(fruit).toContainText('Unknown');
   await button(page, 'No: Fruit').tap();
@@ -67,11 +74,11 @@ test('a linked custom habit has one shared journal answer, including in Patterns
 test('seven travel choices are opt-in, independent and comparable across dates and periods', async ({ page }) => {
   await expect(tile(page, 'Travel day')).toHaveCount(0);
   await page.goto('settings/#trackers');
-  const group = page.locator('#catalogue details').filter({ hasText: 'Travel & Routine' });
+  const group = page.locator('#catalogue details').filter({ hasText: 'Travel' });
   await group.locator('summary').click();
-  await expect(group.locator('button[aria-pressed=false]')).toHaveCount(7);
+  await expect(group.locator('button[aria-pressed=false]')).toHaveCount(8);
   await button(page, 'Travel day').click();
-  await expect(group.locator('button[aria-pressed=false]')).toHaveCount(6);
+  await expect(group.locator('button[aria-pressed=false]')).toHaveCount(7);
   await nav(page, 'Today');
   await button(page, 'Previous day').tap();
   await button(page, 'Yes: Travel day').tap();
@@ -83,6 +90,7 @@ test('seven travel choices are opt-in, independent and comparable across dates a
   await expect(tile(page, 'Travel day')).toContainText('Unrecorded');
   await expect(tile(page, 'Flight')).toHaveCount(0);
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await button(page, 'Patterns').tap();
   await combo(page, 'Compare').selectOption('travel:travel-day');
   await combo(page, 'With').selectOption('lifestyle:walking');
@@ -97,7 +105,7 @@ test('seven travel choices are opt-in, independent and comparable across dates a
   await expect(periods).toHaveCount(2);
   await expect(periods.first()).toContainText('1 Yes · 0 No');
   await expect(periods.first()).toContainText('0 Yes · 1 No');
-  await expect(periods.last()).toContainText('16 unrecorded');
+  await expect(periods.last()).toContainText('30 unrecorded');
 });
 
 test('an abstinence challenge credits only explicit absence and restores it on Undo', async ({ page }) => {

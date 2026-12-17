@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, translate as t, formatNumber } from '$lib/i18n';
   import { challengeSymbolIcons } from './challenge-icons';
   import { quickDaily, type Challenge, type ChallengePeriod, type challengeResult } from '$lib/domain/challenges';
   import { calendarDays, formatDate } from '$lib/domain/periods';
@@ -18,31 +19,31 @@
 </script>
 
 {#if challenge.style === 'calendar'}
-  <div class="challenge-calendar" aria-label="Progress by date" role="group">
+  <div class="challenge-calendar" aria-label={t("Progress by date", $locale)} role="group">
     {#each shown as date (date)}
       {@const cell = entries.get(date)}
-      {@const label = formatDate(date) + ' · ' + (date > today ? 'Future' : !cell ? 'Paused or archived date' :
-        cell.achieved ? 'Recorded toward target' : cell.state === 'unknown' ? 'Unknown' : cell.state === 'missing' ? 'Not recorded' : 'Recorded')}
+      {@const label = formatDate(date) + ' · ' + (date > today ? t("Future", $locale) : !cell ? t("Paused or archived date", $locale) :
+        cell.achieved ? t("Recorded toward target", $locale) : cell.state === 'unknown' ? t("Unknown", $locale) : cell.state === 'missing' ? t("Not recorded", $locale) : t("Recorded", $locale))}
       {#if cell && challenge.status === 'active' && (quickDaily(period.rules) || period.rules.source.kind === 'manual')}
         <button type="button" class="challenge-day" class:filled={cell.achieved}
-          aria-label={label} title={label} onclick={() => edit(date)}>{Number(date.slice(-2))}{cell.state === 'unknown' ? '?' : ''}</button>
+          aria-label={t(label, $locale)} title={t(label, $locale)} onclick={() => edit(date)}>{Number(date.slice(-2))}{cell.state === 'unknown' ? '?' : ''}</button>
       {:else}
-        <span class="challenge-day" class:filled={cell?.achieved} class:future={date > today} title={label}>
+        <span class="challenge-day" class:filled={cell?.achieved} class:future={date > today} title={t(label, $locale)}>
           {Number(date.slice(-2))}{cell?.state === 'unknown' ? '?' : ''}
-          <span class="sr-only">{label}</span>
+          <span class="sr-only">{t(label, $locale)}</span>
         </span>
       {/if}
     {/each}
   </div>
-  {#if finite.length > shown.length}<p class="journal-key">Showing the last {shown.length} calendar positions in this period.</p>{/if}
+  {#if finite.length > shown.length}<p class="journal-key">{t("Showing the last", $locale)} {shown.length} {t("calendar positions in this period.", $locale)}</p>{/if}
 {:else if challenge.style === 'bar' || period.rules.kind === 'limit'}
   <meter min="0" max={Math.max(result.target, result.total, 1)} value={result.total}
-    aria-label={period.rules.kind === 'limit' ? 'Recorded toward limit' : 'Progress toward target'}></meter>
+    aria-label={period.rules.kind === 'limit' ? t("Recorded toward limit", $locale) : t("Progress toward target", $locale)}></meter>
 {:else}
   <div class="unit-grid" aria-hidden="true">
     {#each Array(count) as _, index}
       <Icon size={26} strokeWidth={1.5} class={index < Math.floor(proportion * count) ? 'filled-unit' : 'empty-unit'} />
     {/each}
   </div>
-  <span class="sr-only">Progress units: {result.total} of {result.target}.</span>
+  <span class="sr-only">{t("Progress units:", $locale)} {formatNumber(result.total, $locale)} {t("of", $locale)} {formatNumber(result.target, $locale)}.</span>
 {/if}

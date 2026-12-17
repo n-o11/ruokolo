@@ -28,3 +28,9 @@ CSV exports provide separate analysis views. They preserve local dates and units
 ## Plant catalogue compatibility
 
 The v0.9.2 candidate retains the v0.9.1 database and JSON formats. Bundled sources keep their IDs. Custom plants, aliases, favourites and historical food links stay in place. Search normalization is separate from stored alias keys. The catalogue adds source IDs and the categories Fungi and Other. Older readers may reject a backup that references these new values. Keep a pre-upgrade export if you plan to use an older version.
+
+## v0.9.3 compatibility
+
+The JSON format remains version 2. v0.9.3 adds optional language, icon, unit-system and week-start preferences, tracker display units and personal goals. Existing IDs and historical grouped selections remain stored separately; the interface groups related choices without rewriting their records. Retired default choices, including Regular medication, remain in backups.
+
+Database upgrades from v0.9.2 map three-level energy and stress ratings to matching five-level labels and update saved rating criteria once. Backup imports apply the same conversion. Explicit unknown answers, notes, zero measurements, challenge history and earlier personal water answers remain intact. New backups may contain optional fields rejected by older app versions; keep a pre-upgrade backup for downgrades.

@@ -5,7 +5,7 @@ test.use({ hasTouch: true, viewport: { width: 390, height: 844 }, timezoneId: 'E
 async function start(page: Page) {
   await page.clock.setFixedTime(new Date('2026-03-30T12:00:00Z'));
   await page.goto('./');
-  await page.getByRole('button', { name: 'Skip setup' }).tap();
+  await page.getByRole('button', { name: 'Get started' }).tap();
   await expect(page.locator('.tracker-tile')).toHaveCount(4);
 }
 
@@ -37,13 +37,7 @@ test('day navigation rejects accidental touches and keeps the selected day acros
     await gesture(page, target, dx, dy, mode);
     await expect(date).toHaveValue('2026-03-30');
   }
-  if (browserName === 'chromium') {
-    const cdp = await page.context().newCDPSession(page);
-    for (const x of [65, 110, 150, 215, 300]) {
-      await cdp.send('Input.dispatchTouchEvent', { type: x === 65 ? 'touchStart' : 'touchMove', touchPoints: [{ x, y: 645 }] });
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  } else await gesture(page, surface, 235);
+  await gesture(page, surface, 235);
   await expect(date).toHaveValue('2026-03-29');
   await expect(page.getByRole('heading', { name: 'Past entry' })).toBeVisible();
   await gesture(page, '.tracker-tile', 140);
@@ -57,8 +51,7 @@ test('day navigation rejects accidental touches and keeps the selected day acros
   await gesture(page, surface, 110);
   await expect(date).toHaveValue('2026-03-28');
   await page.getByRole('button', { name: 'Save day note' }).tap();
-  await page.getByRole('button', { name: 'Mark reviewed' }).tap();
-  await expect(page.getByRole('button', { name: /Reviewed · Reopen/ })).toBeVisible();
+  await expect(page.getByRole('button', {name:'Mark reviewed'})).toHaveCount(0);
   await page.getByRole('button', { name: /^Yes: / }).first().tap();
   await expect(page.locator('.tracker-tile[data-observation="positive"]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Today', exact: true }).tap();
@@ -102,18 +95,20 @@ test('logs plants retrospectively, confirms ingredients and returns through filt
   await dialog.getByRole('button', { name: 'Add custom plant' }).tap();
   await expect(query).toHaveValue('');
   await dialog.getByRole('button', { name: 'Done' }).tap();
-  await expect(page.getByText('5 logged')).toBeVisible();
+  await expect(page.getByText('5 logged on this day',{exact:true})).toBeVisible();
   await page.getByRole('button', { name: 'Today', exact: true }).tap();
-  await expect(page.getByText('5 logged')).toHaveCount(0);
+  await expect(page.getByText('5 logged on this day',{exact:true})).toHaveCount(0);
   await page.getByRole('link', { name: 'Calendar' }).tap();
   await page.getByLabel('Tracker history').selectOption('food:fruit');
   await page.getByRole('link', { name: /Fruit.*Mar 29, 2026.*Yes/ }).tap();
+  await page.getByRole('link', { name: 'Edit entry' }).tap();
   await expect(page.getByLabel('Log date')).toHaveValue('2026-03-29');
   await expect(page.getByRole('dialog', { name: 'Fruit' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.goBack();
   await expect(page.getByLabel('Tracker history')).toHaveValue('food:fruit');
   await page.getByRole('link', { name: /Fruit.*Mar 29, 2026.*Yes/ }).tap();
+  await page.getByRole('link', { name: 'Edit entry' }).tap();
   await page.getByRole('dialog', { name: 'Fruit' }).waitFor();
   await page.keyboard.press('Escape');
   await gesture(page, '.journal-surface', 110);

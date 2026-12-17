@@ -1,3 +1,4 @@
+import { upgradeEnergy, upgradeStress } from '../domain/upgrades';
 import packageInfo from '../../../package.json';
 import { backupTables, validateBackup, type Backup, type BackupData } from '../domain/backup';
 import { defaultTrackers } from '../domain/catalogue';
@@ -20,7 +21,9 @@ export async function collectBackup(database: EatPatternDatabase = db, exportedA
 }
 
 export async function restoreBackup(candidate: unknown, database: EatPatternDatabase = db) {
-  const { data, simpleWater } = validateBackup(candidate);
+  const { data, simpleWater } = validateBackup(structuredClone(candidate));
+  upgradeEnergy(data);
+  upgradeStress(data);
   const tables = backupTables.map((name) => database.table(name));
   await database.transaction('rw', tables, async () => {
     for (const name of backupTables) {

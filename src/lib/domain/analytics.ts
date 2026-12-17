@@ -1,3 +1,8 @@
+import { groupedObservation, groupedParent } from './grouped-input';
+import { get } from 'svelte/store';
+import { unitSystem } from '../i18n';
+import { preferredUnit, unitDefinitions, convertUnit } from './units';
+import { numberLocale } from '../i18n';
 import { sortTrackers, type TrackerGroup, assessAbstinence, isMealOrigin, type DayDetails, type DaySnapshot } from './daily';
 import { shiftLocalDate, type LocalDate } from './local-date';
 import { dayCount, type DateRange } from './periods';
@@ -45,7 +50,7 @@ export function trackerDay(history: History, definition: string | TrackerDefinit
   const trackerId = typeof definition === 'string' ? definition : definition.id;
   const tracker = typeof definition === 'string' ? catalogueTrackers.get(definition) : definition;
   const day = history.get(date) ?? emptyDay;
-  const observation = day.observations.find((item) => item.trackerId === trackerId);
+  const observation = groupedObservation(trackerId,date,[...day.observations,...day.events.filter(r=>groupedParent(r.trackerId)===trackerId)]);
   const events = day.events.filter((event) => event.trackerId === trackerId ||
     event.food?.categoryIds?.includes(trackerId));
   const evidence = events.filter((event) => event.state === 'positive');
@@ -94,6 +99,11 @@ const conversions: Record<string, { unit: string; multiplier: number; measure: s
 };
 
 export function normalizedMeasurement(value: Numeric) {
+  const definition = unitDefinitions[value.unit.toLowerCase()];
+  if(definition && value.measure==='quantity') {
+    const unit=['cm','in'].includes(value.unit.toLowerCase()) ? 'cm' : ({volume:'L',distance:'km',mass:'g',temperature:'°C'} as Record<string,string>)[definition[0]];
+    if(unit)return {measure:value.measure,amount:convertUnit(value.amount,value.unit,unit)!,unit};
+  }
   const measure = value.measure ?? 'recorded value';
   const conversion = conversions[value.unit.toLowerCase()];
   const compatible = conversion?.measure === measure ? conversion : undefined;
@@ -159,16 +169,16 @@ export function summarizeTracker(history: History, definition: string | TrackerD
     if (cell.value) add(cell.value, 'Daily values');
     for (const value of cell.eventValues) add(value, 'Event values');
   }
-  return { days, observed, enoughWater, notEnoughWater, unmeasured, positive, negative, unknown, missing: days - positive - negative - unknown, incomplete, distribution, events, longest, values: [...values.values()] };
+  return { days, observed, enoughWater, notEnoughWater, unmeasured, positive, negative, unknown, missing: days - positive - negative - unknown, incomplete, distribution, events, longest, values: [...values.values()].map(value => { const unit=tracker?.displayUnit || preferredUnit(value.unit,get(unitSystem)); if(convertUnit(1,value.unit,unit)===undefined)return value; return {...value,unit,total:convertUnit(value.total,value.unit,unit)! + (value.samples-1)*convertUnit(0,value.unit,unit)!,average:convertUnit(value.average,value.unit,unit)!,min:convertUnit(value.min,value.unit,unit)!,max:convertUnit(value.max,value.unit,unit)!}; }) };
 }
 
 export function historicalTrackers(trackers: TrackerDefinition[], history: History, groups?: TrackerGroup[]) {
   const used = new Set<string>();
   for (const day of history.values()) {
     if (day.details?.waterEnough !== undefined) used.add('lifestyle:water-intake');
-    for (const record of day.observations) used.add(record.trackerId);
+    for (const record of day.observations) {used.add(record.trackerId); const parent=groupedParent(record.trackerId);if(parent)used.add(parent);}
     for (const record of day.events) {
-      used.add(record.trackerId);
+      used.add(record.trackerId);const parent=groupedParent(record.trackerId);if(parent)used.add(parent);
       for (const id of record.food?.categoryIds ?? []) used.add(id);
     }
   }
@@ -180,6 +190,7 @@ export function historicalTrackers(trackers: TrackerDefinition[], history: Histo
 
 export function summarizeGroup(history: History, ids: string[], range: DateRange, today: LocalDate) {
   const selected = new Set(ids);
+  const includes = (id: string) => selected.has(id) || selected.has(groupedParent(id) ?? id);
   let positiveDays = 0, negativeDays = 0, observedDays = 0, eventCount = 0, uncertainDays = 0;
   const ingredients = { known: 0, partial: 0, unknown: 0, missing: 0 };
   const origins = new Map<string, number>();
@@ -189,7 +200,7 @@ export function summarizeGroup(history: History, ids: string[], range: DateRange
     if (states.some(({ recorded }) => recorded)) observedDays++;
     if (states.some(({ state }) => state === 'positive')) positiveDays++;
     if (ids.length && states.every(({ state, recorded }) => state === 'negative' && recorded)) negativeDays++;
-    const meals = day.events.filter((event) => selected.has(event.trackerId) && isMealOrigin(event.trackerId) && event.state === 'positive');
+    const meals = day.events.filter((event) => includes(event.trackerId) && isMealOrigin(event.trackerId) && event.state === 'positive');
     for (const event of meals) {
       ingredients[event.meal?.ingredients ?? 'missing']++;
       origins.set(event.trackerId, (origins.get(event.trackerId) ?? 0) + 1);
@@ -198,13 +209,13 @@ export function summarizeGroup(history: History, ids: string[], range: DateRange
       (selected.has('meals:uncertain-ingredients') && day.observations.some((record) =>
         record.trackerId === 'meals:uncertain-ingredients' && record.state !== 'negative'))) uncertainDays++;
     eventCount += day.events.filter((event) => event.state === 'positive' && event.trackerId !== plantLogTrackerId &&
-      (selected.has(event.trackerId) || event.food?.categoryIds?.some((id) => selected.has(id)))).length;
+      (includes(event.trackerId) || event.food?.categoryIds?.some((id) => selected.has(id)))).length;
   }
   const days = dayCount({ start: range.start, end: range.end > today ? today : range.end });
   return { days, positiveDays, negativeDays, observedDays, eventCount, uncertainDays, ingredients, origins };
 }
 
-const numberFormat = new Intl.NumberFormat('en', { maximumFractionDigits: 3 });
+const numberFormat = { format: (value: number) => new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: 3 }).format(value) };
 export function displayNumber(value: number) {
   return numberFormat.format(value);
 }

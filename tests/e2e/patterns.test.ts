@@ -4,12 +4,12 @@ import { readFile } from 'node:fs/promises';
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin' });
 
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }).click();
-const shot = (page: Page, name: string) => page.screenshot({ path: 'test-results/patterns/' + name + '.png', animations: 'disabled', fullPage: page.viewportSize()!.width > 760 });
+const shot = (page: Page, name: string) => process.env.CAPTURE_REGRESSION_SCREENSHOTS ? page.screenshot({ path: 'test-results/patterns/' + name + '.png', animations: 'disabled', fullPage: page.viewportSize()!.width > 760 }) : Promise.resolve();
 
 async function seed(page: Page) {
   await page.clock.setFixedTime(new Date('2024-03-12T12:00:00Z'));
   await page.goto('./');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await page.evaluate(async () => {
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open('eatpattern');
@@ -59,12 +59,13 @@ async function openPatterns(page: Page) {
 test('rebrands Today and compares recorded groups with counts, offsets and editable saved patterns', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('.wordmark')).toHaveText('ruokolo');
-  await expect(page.getByRole('heading', { name: 'What matters to you?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Ruokolo' })).toBeVisible();
   await shot(page, 'branding');
   await seed(page);
   await expect(page.getByRole('article', { name: 'Mood', exact: true })).toContainText('Good');
   await shot(page, 'today');
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await page.getByRole('button', { name: 'Trends', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Trends', exact: true })).toBeVisible();
   await openPatterns(page);
@@ -79,13 +80,13 @@ test('rebrands Today and compares recorded groups with counts, offsets and edita
   await page.getByText('How this was calculated', { exact: true }).click();
   await shot(page, 'insufficient');
   await page.getByRole('combobox', { name: 'Time period', exact: true }).selectOption('days90');
-  await expect(page.getByText('12 of 20 days')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Fictional example', exact: true }).getByText('12 of 20 days')).toBeVisible();
   await expect(page.getByText('6 of 40 days')).toBeVisible();
-  await expect(page.getByText('60%', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region',{name:'Fictional example',exact:true}).getByText('60%',{exact:true})).toBeVisible();
   await expect(page.getByText('15%', { exact: true })).toBeVisible();
   await page.getByRole('heading', { name: 'Abdominal discomfort', exact: true }).evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await shot(page, 'results');
-  await page.screenshot({ path: 'test-results/first-experience/10b-pattern-comparison.png', animations: 'disabled' });
+  if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: 'test-results/first-experience/10b-pattern-comparison.png', animations: 'disabled' });
   await page.getByText('How this was calculated', { exact: true }).click();
   await expect(page.getByText('+45 percentage points')).toBeVisible();
   await expect(page.getByText('60 of 89 possible day pairs compared · 29 excluded.', { exact: false })).toBeVisible();
@@ -101,7 +102,7 @@ test('rebrands Today and compares recorded groups with counts, offsets and edita
   await page.reload();
   await openPatterns(page);
   await page.getByRole('button', { name: 'Open Red meat and next day', exact: true }).click();
-  await expect(page.getByText('60%', { exact: true })).toBeVisible();
+  await expect(page.locator('.pattern-bars').getByText('60%', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Red meat and next day', exact: true })).toContainText('Following day · 60% and 15%');
   await page.setViewportSize({ width: 1365, height: 900 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(1365);
@@ -116,6 +117,7 @@ test('rebrands Today and compares recorded groups with counts, offsets and edita
   await expect(correction.getByRole('button', { name: 'No', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await correction.getByRole('button', { name: 'Close dialog' }).click();
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await openPatterns(page);
   await page.getByRole('button', { name: 'Open Red meat and next day', exact: true }).click();
   await expect(page.locator('.pattern-bars').getByText('11 of 20 days')).toBeVisible();
@@ -134,6 +136,7 @@ test('rebrands Today and compares recorded groups with counts, offsets and edita
   const backup = await readFile(await download.path());
   expect(JSON.parse(backup.toString()).data.patterns).toHaveLength(1);
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await openPatterns(page);
   await page.getByRole('button', { name: 'Open Red meat and digestion', exact: true }).click();
   await page.getByRole('button', { name: 'Options for Red meat and digestion' }).click();
@@ -151,6 +154,7 @@ test('rebrands Today and compares recorded groups with counts, offsets and edita
   await preview.getByRole('button', { name: 'Replace journal from backup' }).click();
   await expect(page.getByText('Backup restored.', { exact: true })).toBeVisible();
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await openPatterns(page);
   await page.getByRole('button', { name: 'Open Red meat and digestion', exact: true }).click();
   await expect(page.locator('.pattern-bars').getByText('11 of 20 days')).toBeVisible();
@@ -173,13 +177,13 @@ test('evaluates a numeric threshold and a rating category offline', async ({ pag
   await offline.getByRole('combobox', { name: 'Compare condition', exact: true }).selectOption('below');
   await offline.getByLabel('Compare value').fill('0.5');
   await expect(offline.getByLabel('Compare unit')).toHaveValue('L');
-  await offline.getByRole('button', { name: 'Very low', exact: true }).click();
+  await offline.getByRole('button', { name: 'Very bad', exact: true }).click();
   await offline.getByRole('combobox', { name: 'Time period', exact: true }).selectOption('days90');
-  await expect(offline.getByRole('heading', { name: 'Mood rated Very low' })).toBeVisible();
+  await expect(offline.getByRole('heading', { name: 'Mood rated Very bad' })).toBeVisible();
   await expect(offline.getByText('10 of 30 days', { exact: true })).toHaveCount(2);
   await expect.poll(() => offline.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await shot(offline, 'numeric-rating');
-  await offline.getByRole('heading', { name: 'Mood rated Very low' }).evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await offline.getByRole('heading', { name: 'Mood rated Very bad' }).evaluate((element) => element.scrollIntoView({ block: 'center' }));
   await shot(offline, 'numeric-results');
 });
 
@@ -187,9 +191,11 @@ test('evaluates a numeric threshold and a rating category offline', async ({ pag
 test('visualises tracker-specific monthly statistics and sparse data on mobile and desktop', async ({ page }) => {
   await seed(page);
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   const mood = page.getByRole('article', { name: 'Mood', exact: true });
   const water = page.getByRole('article', { name: 'Water intake', exact: true });
   await expect(mood).toContainText('Most recorded');
+  await page.getByLabel('Show trackers without observations',{exact:true}).check();
   await expect(water).toContainText('No values yet');
   await shot(page, 'overview-sparse');
   await page.getByRole('combobox', { name: 'Period', exact: true }).selectOption('previousMonth');
@@ -224,6 +230,7 @@ test('visualises tracker-specific monthly statistics and sparse data on mobile a
 test('compares fasting and ratings immediately and reopens a saved automatic comparison', async ({ page }) => {
   await seed(page);
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await openPatterns(page);
   const combo = (name: string) => page.getByRole('combobox', { name, exact: true });
   await combo('Compare').selectOption('abstinence:caffeine-free');
@@ -246,7 +253,7 @@ test('compares fasting and ratings immediately and reopens a saved automatic com
   await expect(bars).toContainText('Average 12h');
   await combo('With').selectOption('lifestyle:mood');
   await expect(bars.locator('.rating-frequency')).toHaveCount(10);
-  await expect(bars.locator('.rating-frequency').first()).toContainText('Very low');
+  await expect(bars.locator('.rating-frequency').first()).toContainText('Very bad');
   await expect(bars.locator('.rating-frequency').first()).toContainText('10 · 33.3%');
   await expect(bars).not.toContainText('Average');
   await combo('When?').selectOption({ label: 'Two days later' });

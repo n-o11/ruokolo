@@ -58,7 +58,7 @@ async function seed(page: Page) {
 test('calendar edits backdated days, includes archived rows, and displays leap-year cells', async ({ page }) => {
   await seed(page);
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect(page.getByRole('link', { name: /Mar 1, 2024.*Reviewed/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Mar 1, 2024.*records/ })).toBeVisible();
   await page.getByLabel('Calendar view').selectOption('matrix');
   const matrix = page.getByRole('region', { name: 'Scrollable tracker matrix' });
   await expect(matrix.getByRole('link', { name: /Water intake.*Mar 1, 2024.*0 L/ }).locator('.mark-number')).toHaveText('0');
@@ -73,6 +73,7 @@ test('calendar edits backdated days, includes archived rows, and displays leap-y
   await page.getByRole('checkbox', { name: 'Processed meat (archived)' }).check();
   await expect(matrix.getByRole('link', { name: /Processed meat.*Feb 29, 2024.*Yes/ })).toBeVisible();
   await matrix.getByRole('link', { name: /Fruit.*Feb 29, 2024.*Yes/ }).click();
+  await page.getByRole('link', { name: 'Edit entry' }).click();
   await expect(page.getByLabel('Log date')).toHaveValue('2024-02-29');
   const dialog = page.getByRole('dialog', { name: 'Fruit' });
   await dialog.getByRole('button', { name: 'No', exact: true }).click();
@@ -93,6 +94,7 @@ test('calendar edits backdated days, includes archived rows, and displays leap-y
 test('insights separates records and events, handles uncertainty and filters periods', async ({ page }) => {
   await seed(page);
   await page.getByRole('link', { name: 'Insights', exact: true }).click();
+  await page.getByRole('button',{name:'Overview',exact:true}).click();
   await page.getByRole('button', { name: 'Open statistics for Vegan day' }).click();
   const vegan = page.getByRole('dialog', { name: 'Vegan day' });
   await expect(vegan.getByText('2 / 15 days recorded')).toBeVisible();
@@ -135,9 +137,10 @@ test('captures Calendar and Insights in both themes at mobile and desktop widths
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.screenshot({ path: output + '/calendar-' + size + '-' + scheme + '.png', animations: 'disabled' });
+      if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: output + '/calendar-' + size + '-' + scheme + '.png', animations: 'disabled' });
     }
     await page.getByRole('link', { name: 'Insights', exact: true }).click();
+  await page.getByRole('button',{name:'Overview',exact:true}).click();
     await expect(page.locator('.insight-tile').first()).toBeVisible();
     if (size === 'mobile') {
       await page.getByRole('button', { name: 'Filter' }).click();
@@ -150,7 +153,7 @@ test('captures Calendar and Insights in both themes at mobile and desktop widths
     }
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
-      await page.screenshot({ path: output + '/insights-' + size + '-' + scheme + '.png', animations: 'disabled', fullPage: true });
+      if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: output + '/insights-' + size + '-' + scheme + '.png', animations: 'disabled', fullPage: true });
     }
   }
 });
@@ -172,6 +175,7 @@ test.describe('journal navigation without a service worker', () => {
     expect(href).toContain('#journal?');
     expect(new URL(href!, page.url()).search).toBe('');
     await cell.click();
+    await page.getByRole('link', { name: 'Edit entry' }).click();
     await expect(page.getByRole('dialog', { name: 'Headache' })).toBeVisible();
     await expect(page.getByLabel('Log date')).toHaveValue('2024-03-09');
     await page.goBack();

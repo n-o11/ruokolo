@@ -77,21 +77,21 @@ const challengeRules = shape({
   start: localDate, recurrence: oneOf('once', 'week', 'month', 'year'),
   kind: oneOf(...Object.keys(challengeKinds)), source: challengeSource, target: nonnegative
 }, {
-  end: localDate, everyDay: boolean, unit: string, stream: oneOf('daily', 'events'), limitBasis: oneOf('days', 'events', 'quantity')
+  weekStart: oneOf(0,5,6), end: localDate, everyDay: boolean, unit: string, stream: oneOf('daily', 'events'), limitBasis: oneOf('days', 'events', 'quantity')
 });
 
 const patternSide = shape({ trackerId: id, criterion: some(
   shape({ kind: oneOf('auto') }),
   shape({ kind: oneOf('presence') }),
   shape({ kind: oneOf('levels'), levels: list(number) }),
-  shape({ kind: oneOf('threshold'), operator: oneOf('below', 'atLeast'), value: nonnegative, unit: id })
+  shape({ kind: oneOf('threshold'), operator: oneOf('below', 'atLeast'), value: number, unit: id })
 ) });
 
 const checks: { [K in keyof BackupData]: Check } = {
   trackers: shape({
     id, name: id, groupId: id, kind: oneOf(...Object.keys(trackerKinds)),
     order: number, enabled: boolean, pinned: boolean, archived: boolean
-  }, { mode: oneOf('daily', 'repeat'), unit: string, color: string, labels: list(string) }),
+  }, { sourceId: string, displayUnit: string, simpleWater: boolean, emoji: string, goal: shape({ amount: (v) => nonnegative(v) && Number(v) > 0, unit: id, direction: oneOf('minimum', 'maximum'), source: id }), mode: oneOf('daily', 'repeat'), unit: string, color: string, labels: list(string) }),
   dailyObservations: shape(record, details),
   logEntries: shape({ ...record, id }, {
     ...details, instant, timeZone: string, localTime: string, medicationName: string, createdAt: nonnegative, plantIds: list(id),
@@ -101,7 +101,7 @@ const checks: { [K in keyof BackupData]: Check } = {
   days: shape({ date: localDate }, { note: string, reviewed: boolean, waterEnough: boolean }),
   groups: shape({ id, name: id, order: number }, { collapsed: boolean }),
   settings: shape({ id: oneOf('preferences'), theme: oneOf('system', 'light', 'dark') }, {
-    onboardingComplete: boolean, advancedControls: boolean, showPlantLogging: boolean, lastBackupAt: instant, backupReminderDays: oneOf(7, 30, 90),
+    weekStart: oneOf(0,5,6), unitSystem: oneOf('metric','us'), language: oneOf('en', 'de'), iconStyle: oneOf('line', 'emoji', 'none'), onboardingComplete: boolean, advancedControls: boolean, showPlantLogging: boolean, lastBackupAt: instant, backupReminderDays: oneOf(7, 30, 90),
     backupReminderSince: instant, favouritePlantIds: list(id)
   }),
   challenges: shape({
@@ -140,7 +140,7 @@ function validateRelationships(data: BackupData) {
       throw new Error('A saved pattern has an invalid tracker, condition, or period.');
     }
   }
-  const groups = new Set([...unique(data.groups, (item) => item.id, 'groups'), ...trackerGroups.map(({ id }) => id)]);
+  const groups = new Set([...unique(data.groups, (item) => item.id, 'groups'), ...trackerGroups.map(({ id }) => id), 'work']);
   const plants = unique([...bundledPlants, ...data.plants], (item) => item.id, 'plants');
   const challenges = unique(data.challenges, (item) => item.id, 'challenges');
   unique(data.dailyObservations, ({ trackerId, date }) => JSON.stringify([trackerId, date]), 'daily observations');

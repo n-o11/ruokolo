@@ -1,0 +1,20 @@
+import {test,expect} from '@playwright/test';
+for(const width of [390,1440]) test('grouped inputs, independent Patterns choices and visible example at '+width,async({page})=>{
+ await page.setViewportSize({width,height:950});await page.goto('./');
+ await page.getByRole('button',{name:'Daily Life & Social Contact',exact:true}).click();
+ await page.getByRole('button',{name:'Environmental Factors',exact:true}).click();
+ await page.getByRole('button',{name:'Get started',exact:true}).click();
+ await expect(page.getByRole('article',{name:'Phone contact',exact:true})).toHaveCount(0);
+ const social=page.getByRole('article',{name:'Social interaction',exact:true});await social.locator('.tile-name').click();
+ const dialog=page.getByRole('dialog');await dialog.getByLabel('Phone',{exact:true}).check();await dialog.getByLabel('Text / chat',{exact:true}).check();await dialog.getByLabel('Voluntary',{exact:true}).check();
+ await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole('article',{name:'Weather',exact:true}).locator('.tile-name').click();
+ await dialog.getByLabel('Mixed',{exact:true}).check();await dialog.getByLabel('Wind',{exact:true}).check();await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole('article',{name:'Work & time off',exact:true}).locator('.tile-name').click();await dialog.getByLabel('Work day',{exact:true}).check();await dialog.getByLabel('Early shift',{exact:true}).check();await dialog.getByLabel('Night shift',{exact:true}).check();await dialog.getByRole('button',{name:'Save',exact:true}).click();await expect(dialog).toHaveCount(0);
+ await page.getByRole('button',{name:'No symptoms today',exact:true}).click();await expect(page.getByRole('button',{name:'Undo',exact:true})).toBeInViewport();
+ if(process.env.CAPTURE_GROUPED)await page.screenshot({path:'test-results/grouped-'+width+'.png',fullPage:true});
+ await page.getByRole('navigation').getByRole('link',{name:'Insights',exact:true}).click();await page.getByRole('button',{name:'Patterns',exact:true}).click();
+ await expect(page.getByText('Could lactose be behind my bloating?',{exact:true})).toBeVisible();await expect(page.getByRole('region',{name:'Fictional example',exact:true})).toBeVisible();
+ await expect(page.getByRole('option',{name:'Phone contact',exact:true}).first()).toHaveCount(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+});

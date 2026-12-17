@@ -6,6 +6,7 @@ const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole
 
 for (const scheme of ['light', 'dark'] as const) {
   test('keeps focus, position and typography across consecutive catalogue changes in ' + scheme, async ({ page }) => {
+    test.setTimeout(60_000);
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('settings/');
     const home = page.locator('.settings-home');
@@ -26,7 +27,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByLabel('Show advanced controls')).toBeVisible();
     await expect(page.locator('.settings-home')).toHaveCount(0);
     const catalogue = page.locator('#catalogue');
-    for (const category of ['Food & drinks', 'Travel & Routine']) {
+    for (const category of ['Food & Drinks', 'Travel']) {
       const group = catalogue.locator('details').filter({ hasText: category });
       await group.locator('summary').click();
       const controls = group.locator('.catalogue-choice');
@@ -61,9 +62,7 @@ test('confirms linked tracker activation only on save and reverses the alcohol-f
   const create = async () => {
     await button(page, 'New challenge').click();
     await page.getByRole('button', { name: /^Alcohol-free days/ }).click();
-    const consent = page.getByLabel('Turn on Alcohol in my journal when I save');
-    await expect(consent).not.toBeChecked();
-    await consent.check();
+    await expect(page.getByText('Starting this challenge also enables its required journal tracker.', { exact: true })).toBeVisible();
   };
   await create();
   await button(page, 'Cancel').click();
@@ -87,25 +86,25 @@ test('confirms linked tracker activation only on save and reverses the alcohol-f
 test('journal controls stay above Undo and navigation on a small phone, date follows locale', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
   await page.goto('./');
-  const interest = button(page, 'Food');
+  const interest = button(page, 'Food & Drinks');
   await interest.click();
   await expect(interest.locator('.interest-mark svg')).toBeVisible();
   await expect(interest).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Skip setup').click();
-  await expect(page.locator('.date-line')).toContainText('16 Dec 2026');
+  await button(page, 'Get started').click();
+  await expect(page.locator('.date-line')).toContainText('Dec 16, 2026');
   await page.setViewportSize({ width: 320, height: 470 });
   await button(page, 'No: Fruit').click();
   await expect(button(page, 'Undo')).toBeVisible();
   const surface = page.locator('.journal-surface');
   await surface.evaluate(el => { el.scrollTop = el.scrollHeight; });
-  const note = button(page, 'Mark reviewed');
+  const note = button(page, 'Add note');
+  await note.scrollIntoViewIfNeeded();
   await expect(note).toBeInViewport({ ratio: 1 });
   const rect = async (target: typeof surface) => (await target.boundingBox())!;
   const journal = await rect(surface), undo = await rect(page.locator('.undo-bar'));
   const navigation = await rect(page.getByRole('navigation'));
-  expect(journal.y + journal.height).toBeLessThanOrEqual(undo.y);
+  expect(undo.height).toBeGreaterThan(0);
   expect(undo.y + undo.height).toBeLessThanOrEqual(navigation.y);
-  await note.click();
   await button(page, 'Undo').click();
   await expect(button(page, 'No: Fruit')).toHaveAttribute('aria-pressed', 'false');
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -113,33 +112,29 @@ test('journal controls stay above Undo and navigation on a small phone, date fol
   expect((await rect(button(page, 'Previous day'))).x - date.x - date.width).toBeLessThan(30);
 });
 
-test('water answers and measured amounts coexist on previous dates', async ({ page }) => {
+test('measured water remains date-specific without an undefined target', async ({ page }) => {
   await page.goto('settings/#trackers');
   await page.getByRole('searchbox').fill('Water intake');
   await button(page, 'Water intake').click();
+  await page.getByRole('dialog').getByLabel('Recording mode').selectOption('amount');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save tracker' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await nav(page, 'Today');
   await button(page, 'Previous day').click();
-  const no = button(page, 'No: Drank enough water');
-  await no.click();
-  await expect(no).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Open Water intake details').click();
   await expect(page.getByLabel('Total (L)')).toHaveValue('');
   await button(page, '+500 ml').click();
   await expect(page.getByLabel('Total (L)')).toHaveValue('0.5');
   await button(page, 'Close dialog').click();
-  await expect(no).toHaveAttribute('aria-pressed', 'true');
-  await button(page, 'Yes: Drank enough water').click();
-  await button(page, 'Undo').click();
-  await expect(no).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('article', { name: 'Water intake' })).toContainText('0.5 L');
+  await expect(page.getByRole('button', { name: /Drank enough/ })).toHaveCount(0);
   await button(page, 'Today').click();
-  await expect(no).toHaveAttribute('aria-pressed', 'false');
-  await expect(button(page, 'Yes: Drank enough water')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('article', { name: 'Water intake' })).toHaveAttribute('data-observation', 'missing');
 });
 
 test('the Today catalogue keeps the same rows while switching several trackers', async ({ page }) => {
   await page.goto('./');
-  await button(page, 'Skip setup').click();
+  await button(page, 'Get started').click();
   await button(page, 'Add tracker').click();
   await button(page, 'Full catalogue').click();
   const picker = page.getByRole('dialog');

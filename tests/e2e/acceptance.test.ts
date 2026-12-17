@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin', colorScheme: 'light' });
 
 async function capture(page: Page, browser: string, name: string) {
-  await page.screenshot({ path: 'test-results/acceptance/' + browser + '-' + name + '.png', animations: 'disabled' });
+  if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: 'test-results/acceptance/' + browser + '-' + name + '.png', animations: 'disabled' });
 }
 
 async function start(page: Page, template: string) {
@@ -24,7 +24,7 @@ test('seven consecutive days across Monday, calendar weeks and ongoing habits', 
   await expect(schedule).toHaveValue('fixed');
   await expect(date).toHaveValue('2026-12-12');
   await expect(dialog.getByLabel('Duration (days)')).toHaveValue('7');
-  await expect(dialog.locator('.schedule-summary')).toContainText(/Dec 12, 2026.*Dec 18, 2026.*7 days/);
+  await expect(dialog.locator('.schedule-summary')).toHaveCount(0);
   await capture(page, browserName, 'creation');
   await submit.click();
   const snack = page.getByRole('article', { name: 'Snack-free days' });
@@ -92,7 +92,7 @@ test('daily habits accumulate across Mondays while weekly achievements survive e
   const schedule = dialog.getByRole('combobox', { name: 'Schedule', exact: true });
   await expect(schedule).toHaveValue('ongoing');
   await expect(dialog.getByLabel('Start date')).toHaveValue('2026-12-13');
-  await expect(dialog.locator('.schedule-summary')).toContainText('No end date');
+  await expect(dialog.locator('.schedule-summary')).toHaveCount(0);
   await dialog.getByText('Start challenge').click();
   const habit = page.getByRole('article', { name: 'Daily meditation' });
   await habit.getByRole('button', { name: 'Yes: Meditation' }).click();
@@ -128,32 +128,29 @@ test('daily habits accumulate across Mondays while weekly achievements survive e
   await expect(weekly.locator('.challenge-history li')).toHaveCount(2);
   await expect(weekly.locator('.challenge-history li').last()).toContainText('Target reached');
   await page.getByRole('navigation').getByText('Today').click();
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page.locator('main h1')).toHaveText(/Welcome to Ruokolo|Today/);
+  if(await page.getByRole('button', { name: 'Get started' }).count())await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('article', { name: 'Meditation' })).toContainText('2 days completed');
   await page.getByRole('button', { name: 'Previous day' }).click();
   await expect(page.getByRole('article', { name: 'Meditation' })).toContainText('1 day completed');
 });
 
-test('default water tile completes immediately and still offers measurements', async ({ page, browserName }) => {
-  await page.clock.setFixedTime(new Date('2026-12-12T12:00:00Z'));
+test('water activation asks for a recording mode and retains measurements', async ({ page, browserName }) => {
   await page.goto('settings/#trackers');
-  const group = page.locator('#catalogue details').filter({ has: page.getByText('Activity & lifestyle', { exact: true }) });
+  const group = page.locator('#catalogue details').filter({ has: page.getByText('Food & Drinks', { exact: true }) });
   await group.locator('summary').click();
-  for (const name of ['Water intake', 'Yoga']) {
-    await group.getByRole('button', { name, exact: true }).click();
-  }
+  await group.getByRole('button', { name: 'Water intake', exact: true }).click();
+  const setup = page.getByRole('dialog', { name: 'Water intake' });
+  await setup.getByLabel('Recording mode').selectOption('amount');
+  await setup.getByRole('button', { name: 'Save tracker' }).click();
+  await expect(setup).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Today' }).click();
   const water = page.getByRole('article', { name: 'Water intake' });
-  await expect(water.getByRole('button', { name: 'Yes: Drank enough water' })).toBeVisible();
-  await capture(page, browserName, 'water');
-  await water.getByRole('button', { name: 'Yes: Drank enough water' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(water.getByRole('button', { name: 'Yes: Drank enough water' })).toHaveAttribute('aria-pressed', 'true');
-  await page.reload();
-  await expect(water.getByRole('button', { name: 'Yes: Drank enough water' })).toHaveAttribute('aria-pressed', 'true');
-  await capture(page, browserName, 'water-complete');
+  await expect(page.getByRole('button', { name: /Drank enough/ })).toHaveCount(0);
   await water.getByRole('button', { name: 'Open Water intake details' }).click();
-  await expect(page.getByLabel('Total (L)')).toHaveValue('');
   await page.getByRole('button', { name: '+500 ml' }).click();
+  await expect(water).toContainText('0.5 L');
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await page.reload();
   await expect(water).toContainText('0.5 L');
 });

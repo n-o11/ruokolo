@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
   import { onMount } from 'svelte';
   import { resolve } from '$app/paths';
   import { liveQuery } from 'dexie';
@@ -25,21 +26,21 @@
 </script>
 
 {#if pwa.waiting}
-  <aside class="release-notice" aria-label="Application update">
-    <span role="status">{updating ? 'Updating Ruokolo…' : confirming ? 'Finish editing before reloading into the update.' : 'A Ruokolo update is ready.'}</span>
+  <aside class="release-notice" aria-label={t("Application update", $locale)}>
+    <span role="status">{updating ? t("Updating Ruokolo…", $locale) : confirming ? t("Finish editing before reloading into the update.", $locale) : t("A Ruokolo update is ready.", $locale)}</span>
     {#if !updating}
       {#if confirming}
-        <button type="button" class="primary" onclick={() => { updating = acceptUpdate(); }}>Reload and update</button>
-        <button type="button" class="text-button" onclick={() => { confirming = false; }}>Later</button>
+        <button type="button" class="primary" onclick={() => { updating = acceptUpdate(); }}>{t("Reload and update", $locale)}</button>
+        <button type="button" class="text-button" onclick={() => { confirming = false; }}>{t("Later", $locale)}</button>
       {:else}
-        <button type="button" class="text-button" onclick={() => { confirming = true; }}>Review update</button>
+        <button type="button" class="text-button" onclick={() => { confirming = true; }}>{t("Review update", $locale)}</button>
       {/if}
     {/if}
   </aside>
 {:else if reminder && !dismissed}
-  <aside class="release-notice" aria-label="Backup reminder">
-    <span>It’s time to prepare a journal backup.</span>
-    <a class="button" href={resolve('/settings') + '#data-management'}>Back up</a>
-    <button type="button" class="text-button" onclick={() => { dismissed = true; }}>Dismiss</button>
+  <aside class="release-notice" aria-label={t("Backup reminder", $locale)}>
+    <span>{t("It’s time to prepare a journal backup.", $locale)}</span>
+    <a class="button" href={resolve('/settings') + '#data-management'}>{t("Back up", $locale)}</a>
+    <button type="button" class="text-button" onclick={() => { dismissed = true; }}>{t("Dismiss", $locale)}</button>
   </aside>
 {/if}

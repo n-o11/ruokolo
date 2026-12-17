@@ -1,7 +1,11 @@
+import { get } from 'svelte/store';
+import { unitSystem } from '../i18n';
+import { convertUnit, preferredUnit } from './units';
+import { numberLocale, translate, type Language } from '../i18n';
 import type { Observation, ObservationValue, TrackerDefinition } from './trackers';
 
 const scales: Record<string, readonly string[]> = {
-  'lifestyle:mood': ['Very low', 'Low', 'Okay', 'Good', 'Great'],
+  'lifestyle:mood': ['Very bad', 'Bad', 'Neutral', 'Good', 'Very good'],
   'lifestyle:energy-level': ['Low', 'Normal', 'High'],
   'lifestyle:stress-level': ['Low', 'Medium', 'High'],
   'lifestyle:sleep-quality': ['Poor', 'Fair', 'Good', 'Great'],
@@ -9,8 +13,12 @@ const scales: Record<string, readonly string[]> = {
 };
 
 export function ratingLabels(tracker: TrackerDefinition): readonly string[] {
-  return scales[tracker.id] ?? tracker.labels ??
+  return tracker.labels ?? scales[tracker.id] ??
     (tracker.kind === 'severity' ? ['Mild', 'Moderate', 'Severe'] : ['Very low', 'Low', 'Moderate', 'High', 'Very high']);
+}
+
+export function ratingText(tracker: TrackerDefinition, label: string, language: Language = numberLocale() as Language) {
+  return tracker.id === 'menstruation:period-bleeding' && label === 'Light' && language === 'de' ? 'Leicht' : tracker.id.includes(':') ? translate(label, language) : label;
 }
 
 export function acceptsPresence(tracker: TrackerDefinition) {
@@ -25,7 +33,8 @@ type NumberValue = Extract<ObservationValue, { kind: 'number' }>;
 
 export function numericInput(tracker: TrackerDefinition, observation?: Observation): NumberValue | undefined {
   const value = observation?.state === 'positive' ? observation.value : undefined;
-  if (value?.kind !== 'number' || !Number.isFinite(value.amount) || value.amount < 0 || !value.unit.trim()) return;
+  if (value?.kind !== 'number' || !Number.isFinite(value.amount) || (value.amount < 0 && !['°c','°f'].includes(value.unit.toLowerCase())) || !value.unit.trim()) return;
+  if(value.unit === 'steps' && !Number.isInteger(value.amount))return;
   if (acceptsPresence(tracker)) {
     if (value.measure === 'severity' && (value.unit !== 'score' || !Number.isInteger(value.amount) ||
       !ratingLabels({ ...tracker, kind: 'severity' })[value.amount - 1])) return;
@@ -45,14 +54,17 @@ export const hydrationGoal = 'Hydration goal completed';
 export function recordedLabel(tracker: TrackerDefinition, observation?: Observation): string | undefined {
   if (observation?.state !== 'positive') return;
   if (tracker.id === 'lifestyle:water-intake' && observation.value?.kind === 'text' &&
-      observation.value.text === hydrationGoal) return hydrationGoal;
+      observation.value.text === hydrationGoal) return 'Earlier water check-in without a defined target';
   const number = numericInput(tracker, observation);
   if (number) {
     if (number.measure === 'rating' || number.measure === 'severity') {
-      return ratingLabels(number.measure === 'severity' ? { ...tracker, kind: 'severity' } : tracker)[number.amount - 1];
+      const label=ratingLabels(number.measure === 'severity' ? { ...tracker, kind: 'severity' } : tracker)[number.amount - 1];
+      return tracker.id==='menstruation:period-bleeding' && label==='Light' && numberLocale()==='de'?'Leicht':label;
     }
-    const amount = new Intl.NumberFormat('en', { maximumFractionDigits: 4 }).format(number.amount);
-    return number.unit === 'count' ? amount : amount + ' ' + number.unit;
+    const shownUnit = tracker.displayUnit || preferredUnit(number.unit, get(unitSystem));
+    const shownAmount = convertUnit(number.amount, number.unit, shownUnit);
+    const amount = new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: 4 }).format(shownAmount ?? number.amount);
+    return number.unit === 'count' ? amount : amount + ' ' + (shownAmount === undefined ? number.unit : shownUnit);
   }
   if (tracker.kind === 'notes' && observation.value?.kind === 'text' && observation.value.text.trim()) return observation.value.text;
   if (tracker.kind === 'unique-items' && observation.value?.kind === 'items' && observation.value.itemIds.length) return observation.value.itemIds.join(', ');

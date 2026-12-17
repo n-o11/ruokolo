@@ -137,7 +137,7 @@ describe('Automatic comparisons', () => {
     expect(result).toMatchObject({ mode: 'ratings', split: 1, enough: true, excluded: 1,
       matching: { total: 13 }, other: { total: 10 } });
     expect(result?.matching.ratings.map(item => item.count)).toEqual([0, 0, 0, 13, 0]);
-    expect(result?.other.ratings[0]).toEqual({ label: 'Very low', count: 10 });
+    expect(result?.other.ratings[0]).toEqual({ label: 'Very bad', count: 10 });
     expect(result?.matching.mean).toBeUndefined();
   });
 });

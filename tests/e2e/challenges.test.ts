@@ -6,7 +6,7 @@ const output = 'test-results/challenges';
 async function shot(page: Page, name: string) {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.screenshot({ path: output + '/' + name + '-' + scheme + '.png', animations: 'disabled' });
+    if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: output + '/' + name + '-' + scheme + '.png', animations: 'disabled' });
   }
 }
 
@@ -33,7 +33,6 @@ async function createTemplate(page: Page, name: string, startDate?: string) {
   if (name !== '30 Plants per Week') await dialog(page).getByText('More challenges').click();
   await page.getByRole('button', { name: new RegExp('^' + name) }).click();
   if (startDate) {
-    await dialog(page).getByText('Advanced settings', { exact: true }).click();
     await dialog(page).getByLabel('Start date', { exact: true }).fill(startDate);
   }
   await dialog(page).getByRole('button', { name: 'Start challenge' }).click();
@@ -98,7 +97,8 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await expect(goal.locator('.challenge-numbers')).toContainText('0 / 1');
   await expect(goal.locator('.challenge-numbers')).toContainText('Insufficient data');
   await navigate(page, 'Today');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page.locator('main h1')).toHaveText(/Welcome to Ruokolo|Today/);
+  if(await page.getByRole('button', { name: 'Get started' }).count()) await page.getByRole('button', { name: 'Get started' }).click();
   const shortcut = page.getByRole('region', { name: 'Daily challenges' });
   await shortcut.getByRole('button', { name: 'Record progress: Morning pages' }).click();
   await expect(shortcut.getByRole('button', { name: 'Undo progress: Morning pages' })).toBeVisible();
@@ -127,7 +127,7 @@ async function seedJournal(page: Page) {
         transaction.onabort = () => reject(transaction.error);
         const trackers = transaction.objectStore('trackers');
         const vegan = 'abstinence:vegan-day';
-        for (const id of [vegan, 'meals:takeaway-delivery', 'food:legumes', 'food:fruit']) {
+        for (const id of [vegan, 'meals:eating-out', 'food:legumes', 'food:fruit']) {
           const request = trackers.get(id);
           request.onsuccess = () => trackers.put({ ...request.result, enabled: true });
         }
@@ -138,7 +138,7 @@ async function seedJournal(page: Page) {
         observations.put({ date: '2025-01-08', trackerId: 'food:fruit', state: 'positive' });
         const events = transaction.objectStore('logEntries');
         events.put({ id: 'dairy', date: '2025-01-03', trackerId: 'food:dairy', state: 'positive' });
-        events.put({ id: 'takeout', date: '2025-01-08', trackerId: 'meals:takeaway-delivery', state: 'positive', meal: { ingredients: 'unknown' } });
+        events.put({ id: 'takeout', date: '2025-01-08', trackerId: 'meals:eating-out', state: 'positive', meal: { ingredients: 'unknown' } });
         events.put({ id: 'past-oats', date: '2025-01-02', trackerId: 'food:whole-grains', state: 'positive', plantIds: ['plant:oats'] });
       });
     } finally { database.close(); }
@@ -174,7 +174,7 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await vegan.locator('.challenge-heading h2 button').click();
 
   await navigate(page, 'Today');
-  await openTracker(page, 'Takeaway/delivery');
+  await openTracker(page, 'Restaurant, takeaway & delivery');
   await dialog(page).getByRole('button', { name: 'Add event' }).click();
   await dialog(page).getByLabel('Meal or ingredient name').fill('Oat bowl with tofu and sorrel');
   await dialog(page).getByLabel('Ingredient knowledge').selectOption('partial');
@@ -206,8 +206,8 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await expect(dialog(page).getByText('Soy milk', { exact: true })).toBeVisible();
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
 
-  await expect(page.locator('.plant-summary')).toContainText('3 logged today');
-  await expect(page.locator('.plant-summary')).toContainText('3 of 30 this week');
+  await expect(page.locator('.plant-launch[aria-label="Plant challenge"]')).toContainText('3 / 30');
+  await expect(page.locator('.plant-summary')).toHaveCount(0);
   await navigate(page, 'Challenges');
   await expect(plants.locator('.lifetime')).toContainText('Lifetime · 3 plants');
   await expect(plants.locator('.challenge-numbers')).toContainText('3 / 30');
@@ -220,7 +220,7 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await shot(page, 'active-challenges');
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.screenshot({ path: 'test-results/settings-and-install/challenges-' + scheme + '.png', animations: 'disabled' });
+    if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: 'test-results/settings-and-install/challenges-' + scheme + '.png', animations: 'disabled' });
   }
   await page.setViewportSize({ width: 390, height: 1020 });
   await plants.locator('.challenge-heading h2 button').click();
@@ -237,7 +237,7 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await shot(page, 'challenge-history');
 
   await navigate(page, 'Today');
-  await openTracker(page, 'Takeaway/delivery');
+  await openTracker(page, 'Restaurant, takeaway & delivery');
   const meal = dialog(page).getByRole('listitem').filter({ hasText: 'Oat bowl with tofu and sorrel' });
   await meal.getByRole('button', { name: /Remove event/ }).click();
   await expect(meal).toHaveCount(0);
@@ -277,7 +277,8 @@ test('checks off hidden yoga across views, cancels and confirms deletion', async
   await expect(yes).toHaveAttribute('aria-pressed', 'true');
   await expect(yoga.locator('.challenge-numbers')).toContainText('1 day completed');
   await navigate(page, 'Today');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page.locator('main h1')).toHaveText(/Welcome to Ruokolo|Today/);
+  if(await page.getByRole('button', { name: 'Get started' }).count()) await page.getByRole('button', { name: 'Get started' }).click();
   const journalAnswer = page.getByRole('button', { name: 'Yes: Yoga' });
   await expect(journalAnswer).toHaveAttribute('aria-pressed', 'true');
   await journalAnswer.click();

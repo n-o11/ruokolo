@@ -1,3 +1,5 @@
+import { selectionIds, withGroupedParents } from '../domain/grouped-input';
+import { categoryFor } from '../domain/acceptance-catalogue';
 import type { TrackerGroup } from '../domain/daily';
 import { defaultTrackers, trackerGroups } from '../domain/catalogue';
 import { db } from './database';
@@ -10,19 +12,24 @@ export async function readConfiguration() {
     const groups = new Map<string, TrackerGroup>(
       trackerGroups.map((group, order) => [group.id, { ...group, order }])
     );
-    for (const group of savedGroups) groups.set(group.id, group);
+    for (const group of savedGroups) {
+      const builtIn = trackerGroups.find(g => g.id === group.id);
+      const legacyNames: Record<string,string> = {symptoms:'Symptoms & wellbeing', meals:'Meal origin & ingredient knowledge', lifestyle:'Activity & lifestyle', abstinence:'Abstinence & dietary patterns'};
+      if(group.id==='work')continue;
+      groups.set(group.id,builtIn?{...group,name:builtIn.name,order:trackerGroups.findIndex(g=>g.id===group.id)}:{...group,order:trackerGroups.length+group.order});
+    }
     const savedIds = new Set(trackers.map(({ id }) => id));
     const newCatalogue = defaultTrackers.filter(({ id }) => !savedIds.has(id));
     return {
-      trackers: [
-        ...trackers.map((tracker) =>
-          tracker.id === 'meals:home-cooked-main-meals' && tracker.name === 'Home-cooked main meals'
-            ? { ...tracker, name: 'Home-cooked meals' } : tracker),
+      trackers: withGroupedParents([
+        ...trackers.map((row) => { const tracker = { ...row, groupId: categoryFor(row) }; return           tracker.id === 'meals:home-cooked-main-meals' && tracker.name === 'Home-cooked main meals'
+            ? { ...tracker, name: 'Home-cooked meals' } : tracker; }),
         ...newCatalogue
-      ],
-      groups: [...groups.values()].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
+      ]),
+      groups: [...groups.values()].sort((a, b) => a.id==='abstinence'?1:b.id==='abstinence'?-1:a.order - b.order || a.id.localeCompare(b.id)),
       advancedControls: preferences?.advancedControls ?? false,
       showPlantLogging: preferences?.showPlantLogging ?? false,
+      iconStyle: preferences?.iconStyle ?? 'line',
       onboardingComplete: preferences?.onboardingComplete ?? false
     };
   });
@@ -70,4 +77,8 @@ export async function moveGroup(id: string, direction: -1 | 1) {
     [groups[index], groups[index + direction]] = [groups[index + direction], groups[index]];
     await db.groups.bulkPut(groups.map((group, order) => ({ ...group, order })));
   });
+}
+
+export async function setTrackerEnabled(tracker: import('../domain/trackers').TrackerDefinition, enabled:boolean) {
+ await db.transaction('rw',db.trackers,async()=>{const current=await db.trackers.get(tracker.id) ?? tracker;await db.trackers.put({...current,enabled});if(!enabled)for(const id of selectionIds(tracker.id))await db.trackers.update(id,{enabled:false});});
 }

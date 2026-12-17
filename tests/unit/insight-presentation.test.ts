@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { indexHistory } from '../../src/lib/domain/analytics';
 import { defaultTrackers } from '../../src/lib/domain/catalogue';
-import { insightSummary, symptomSummary } from '../../src/lib/domain/insight-presentation';
+import { insightCoverage, insightSummary, symptomSummary } from '../../src/lib/domain/insight-presentation';
 import { parseLocalDate } from '../../src/lib/domain/local-date';
 import { comparisonLabels, patternUnits } from '../../src/lib/domain/pattern-presentation';
 import type { DailyObservation } from '../../src/lib/domain/trackers';
@@ -35,7 +35,7 @@ it('shows all tied mood levels and excludes incomplete older entries', () => {
     { trackerId: mood.id, date: end, state: 'positive' }
   ], [], []);
   expect(insightSummary(history, mood, range, end)).toMatchObject({
-    headline: 'Tie', caption: 'Low · Great', stats: { positive: 2, incomplete: 1 }
+    headline: 'Tie', caption: 'Bad · Very good', stats: { positive: 2, incomplete: 1 }
   });
   expect(insightSummary(indexHistory([], [], []), mood, range, end).headline).toBe('No ratings yet');
 });
@@ -92,3 +92,6 @@ it('keeps the existing meal tracker identity with its shorter label', () => {
     name: 'Home-cooked meals', groupId: 'meals', kind: 'presence'
   });
 });
+
+it('distinguishes sparse and repeated rating samples from unknowns and future days',()=>{const energy=tracker('lifestyle:energy-level');const history=indexHistory([numeric(energy.id,start,4,'score'),{trackerId:energy.id,date:middle,state:'unknown'},numeric(energy.id,end,5,'score')],[],[]);const summary=insightSummary(history,energy,range,middle);expect(insightCoverage(summary,'en')).toBe('Recorded: 2 of 2 days · 1 rating · 1 unknown');expect(insightCoverage(summary,'de')).toBe('Erfasst: 2 von 2 Tagen · 1 Bewertung · 1 unbekannt');const repeated=insightSummary(indexHistory([numeric(energy.id,start,4,'score'),numeric(energy.id,middle,4,'score'),numeric(energy.id,end,4,'score')],[],[]),energy,range,end);expect(insightCoverage(repeated,'en')).toBe('Recorded: 3 of 3 days · 3 ratings');});
+it('shows the measurement count behind an average and preserves numeric zero',()=>{const water=tracker('lifestyle:water-intake');const history=indexHistory([numeric(water.id,start,0,'L')],[],[]);const summary=insightSummary(history,water,range,end);expect(insightCoverage(summary,'en')).toBe('Recorded: 1 of 3 days · 1 measurement');expect(summary.series?.average).toBe(0);expect(insightCoverage(summary,'de')).toBe('Erfasst: 1 von 3 Tagen · 1 Messwert');});

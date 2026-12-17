@@ -1,4 +1,9 @@
 <script lang="ts">
+ import { get } from 'svelte/store';
+ import { unitSystem } from '$lib/i18n';
+ import { convertUnit, preferredUnit } from '$lib/domain/units';
+  import { locale, translate as t } from '$lib/i18n';
+  import { displayName } from '$lib/presentation';
   import { untrack } from 'svelte';
   import Frown from 'lucide-svelte/icons/frown';
   import Meh from 'lucide-svelte/icons/meh';
@@ -26,15 +31,16 @@
   let content = $state('');
   let note = $state('');
   let saving = $state(false);
+  let form = $state<HTMLFormElement>();
 
   function initialize(value = stored) {
     note = observation?.note ?? '';
-    const defaultUnit = measurementUnit(tracker);
+    const defaultUnit = water ? tracker.displayUnit || preferredUnit('L',get(unitSystem)) : measurementUnit(tracker);
     const previousUnit = value?.unit.toLowerCase();
     const hours = previousUnit && ['min', 'minutes'].includes(previousUnit) ? (value?.amount ?? 0) / 60 : value?.amount;
     unit = fasting || sleep || water ? defaultUnit : value?.unit ?? defaultUnit;
-    amount = water && previousUnit === 'ml' ? (value?.amount ?? 0) / 1000 : fasting ? hours : value?.amount;
-    if (water && value && !['l', 'ml'].includes(previousUnit ?? '')) amount = undefined;
+    amount = water && value ? convertUnit(value.amount,value.unit,defaultUnit) : fasting ? hours : value?.amount;
+
     if ((fasting || sleep) && value && !['min', 'minutes', 'h', 'hr', 'hours'].includes(previousUnit ?? '')) amount = undefined;
     if (sleep && amount !== undefined && hours !== undefined) {
       const total = Math.round(hours * 60);
@@ -50,15 +56,18 @@
     if (saving) return;
     saving = true;
     try {
-      await save({ state: 'positive', value, note: note.trim() || undefined });
+      if (await save({ state: 'positive', value, note: note.trim() || undefined })) {
+        form?.dispatchEvent(new CustomEvent('ruokolo:saved', { bubbles: true }));
+      }
     } finally {
       saving = false;
     }
   }
 
   function recordNumber(next: number, nextUnit = unit) {
+    if(nextUnit === 'steps' && !Number.isInteger(next))return;
     const measure = tracker.kind;
-    if (!Number.isFinite(next) || next < 0 || !nextUnit.trim() || measure === 'presence' || measure === 'notes' || measure === 'unique-items') return;
+    if (!Number.isFinite(next) || (next < 0 && !['°c','°f'].includes(nextUnit.toLowerCase())) || !nextUnit.trim() || measure === 'presence' || measure === 'notes' || measure === 'unique-items') return;
     return record({ kind: 'number', amount: next, unit: nextUnit.trim(), measure });
   }
 
@@ -90,56 +99,61 @@
 </script>
 
 {#if score}
-  <div class="actions tracker-ratings" role="group" aria-label={tracker.name + ' scale'}>
+  <div class="actions tracker-ratings" role="group" aria-label={displayName(tracker, $locale) + t(" scale", $locale)}>
     {#each ratingLabels(tracker) as label, index}
       {@const Face = faces[index]}
       <button type="button" disabled={saving} aria-pressed={stored?.amount === index + 1}
         onclick={() => recordNumber(index + 1, 'score')}>
         {#if tracker.id === 'lifestyle:mood'}<Face size={23} strokeWidth={index === 0 ? 2 : 1.5} aria-hidden="true" />{/if}
-        {label}
+        {tracker.id==='menstruation:period-bleeding' && label==='Light' ? ($locale==='de'?'Leicht':'Light') : tracker.id.includes(':') ? t(label,$locale):label}
       </button>
     {/each}
   </div>
 {:else}
   {#if water}
-    <div class="actions" role="group" aria-label="Add water">
+    <div class="actions" role="group" aria-label={t("Add water", $locale)}>
       {#each [[0.25, '250 ml'], [0.5, '500 ml'], [1, '1 L']] as [litres, label]}
-        <button type="button" disabled={saving || Boolean(stored && !['ml', 'l'].includes(stored.unit.toLowerCase()))}
+        <button type="button" disabled={saving || Boolean(stored && convertUnit(stored.amount, stored.unit, 'L') === undefined)}
           onclick={() => increment(Number(litres))}>+{label}</button>
       {/each}
     </div>
-    {#if stored && !['ml', 'l'].includes(stored.unit.toLowerCase())}
-      <p class="log-detail">Enter the total in litres to use quick additions on this day.</p>
+    {#if stored && convertUnit(stored.amount, stored.unit, 'L') === undefined}
+      <p class="log-detail">{t("Enter the total in litres to use quick additions on this day.", $locale)}</p>
     {/if}
   {:else if fasting}
-    <div class="actions" role="group" aria-label="Fasting presets">
+    <div class="actions" role="group" aria-label={t("Fasting presets", $locale)}>
       {#each [12, 14, 16, 18] as hours}
         <button type="button" disabled={saving} onclick={() => recordNumber(hours, 'h')}>{hours} h</button>
       {/each}
     </div>
   {/if}
-  <form class="editor" onsubmit={submit}>
+  <form bind:this={form} class="editor" onsubmit={submit}>
     <div class="field-grid">
       {#if tracker.kind === 'notes'}
-        <label>Text <textarea maxlength="2000" rows="3" bind:value={content} required></textarea></label>
+        <label>{t("Text", $locale)} <textarea maxlength="2000" rows="3" bind:value={content} required></textarea></label>
       {:else if tracker.kind === 'unique-items'}
-        <label>Items (comma separated) <input maxlength="500" bind:value={content} required /></label>
+        <label>{t("Items (comma separated)", $locale)} <input maxlength="500" bind:value={content} required /></label>
       {:else if sleep}
-        <label>Hours <input type="number" min="0" step="1" bind:value={amount} /></label>
-        <label>Minutes <input type="number" min="0" max="59" step="1" bind:value={minutes} /></label>
+        <label>{t("Hours", $locale)} <input type="number" min="0" step="1" bind:value={amount} /></label>
+        <label>{t("Minutes", $locale)} <input type="number" min="0" max="59" step="1" bind:value={minutes} /></label>
       {:else}
-        <label>{water ? 'Total (L)' : fasting ? 'Hours' : tracker.kind === 'count' ? 'Frequency' : 'Value'}
-          <input type="number" min="0" step={tracker.kind === 'count' ? '1' : 'any'} bind:value={amount} required />
+        <label>{water ? t("Total ", $locale) + '(' + unit + ')' : fasting ? t("Hours", $locale) : tracker.kind === 'count' ? t(unit === 'steps' ? 'Steps' : 'Frequency', $locale) : t("Value", $locale)}
+          <input type="number" min={['°c','°f'].includes(unit.toLowerCase()) ? undefined : 0} step={tracker.kind === 'count' || unit === 'steps' ? '1' : 'any'} bind:value={amount} required />
         </label>
-        {#if !water && !fasting && tracker.kind !== 'count'}
-          <label>Unit <input maxlength="24" bind:value={unit} required /></label>
+        {#if water}
+          <label>{t('Unit', $locale)}<select aria-label={t("Unit", $locale)} value={unit} onchange={event => {
+            const nextUnit = event.currentTarget.value;
+            if (amount !== undefined) amount = convertUnit(amount, unit, nextUnit);
+            unit = nextUnit;
+          }}><option value="L">L</option><option value="ml">ml</option><option value="US fl oz">US fl oz</option></select></label>
+        {:else if !fasting && tracker.kind !== 'count'}
+          <label>{t("Unit", $locale)} <input maxlength="24" bind:value={unit} required /></label>
         {/if}
       {/if}
     </div>
     {#if !tracker.id.includes(':') && tracker.kind !== 'notes'}
-      <label>Note <textarea rows="2" maxlength="2000" bind:value={note}></textarea></label>
+      <label>{t("Note", $locale)} <textarea rows="2" maxlength="2000" bind:value={note}></textarea></label>
     {/if}
-    <div class="actions"><button type="submit" class="primary" disabled={saving}>Save {water ? 'total' : 'value'}</button></div>
+    <div class="actions"><button type="submit" class="primary" disabled={saving}>{t(water ? "Save total" : "Save value", $locale)}</button></div>
   </form>
 {/if}
-

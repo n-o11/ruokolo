@@ -1,4 +1,8 @@
 <script lang="ts">
+ import {trackerExplanation} from '$lib/domain/explanations';
+ import Evidence from './Evidence.svelte';
+  import { locale, translate as t } from '$lib/i18n';
+  import { displayName, displayDescription } from '$lib/presentation';
   import { untrack } from 'svelte';
   import { saveChallenge } from '$lib/data/challenges';
   import { allowsEvents, isFoodTracker } from '$lib/domain/daily';
@@ -14,18 +18,13 @@
     challenge?: Challenge; template?: Template; trackers: TrackerDefinition[]; today: LocalDate; close: (saved?: boolean) => void;
   } = $props();
 
+  let standard=$derived(Boolean(template && template.id!=='custom' && !challenge));
   const initial = untrack(() => {
     const rules = challenge?.revisions.at(-1)?.rules ?? templateRules(template, today);
-    if (!challenge && template?.id === 'exercise' && rules.source.kind === 'tracker') {
-      const trackerId = rules.source.trackerId;
-      if (!trackers.some((tracker) => tracker.id === trackerId && tracker.enabled && !tracker.archived)) {
-        return { ...rules, source: { kind: 'manual' } as const };
-      }
-    }
     return rules;
   });
-  let name = $state(untrack(() => challenge?.name ?? template?.name ?? ''));
-  let description = $state(untrack(() => challenge?.description ?? template?.description ?? ''));
+  let name = $state(untrack(() => challenge ? displayName(challenge, $locale) : template ? displayName(template, $locale) : ''));
+  let description = $state(untrack(() => challenge || template ? displayDescription((challenge || template)!, $locale) : ''));
   let color = $state(untrack(() => challenge?.color ?? '#61826b'));
   let style = $state<Challenge['style']>(untrack(() => challenge?.style ?? (initial.kind === 'habit' ? 'calendar' : 'icons')));
   let symbol = $state<Challenge['symbol']>(untrack(() => challenge?.symbol ?? template?.symbol ?? 'square'));
@@ -46,7 +45,7 @@
       return { start: first, end: shiftLocalDate(first, duration - 1) };
     } catch { return; }
   });
-  let target = $state<number | undefined>(initial.target);
+  let target = $state<number | undefined>(untrack(() => !challenge && template && ['water', 'screen-limit'].includes(template.id) ? undefined : initial.target));
   let unit = $state(initial.unit ?? '');
   let stream = $state<NonNullable<ChallengeRules['stream']>>(initial.stream ?? 'daily');
   let limitBasis = $state<NonNullable<ChallengeRules['limitBasis']>>(initial.limitBasis ?? 'days');
@@ -73,7 +72,7 @@
     if (kind === 'days' || kind === 'habit') return tracker.kind === 'presence';
     return true;
   }).sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name)));
-  let targetLabel = $derived(kind === 'limit' ? 'Maximum per period' : kind === 'minimum' ? 'Minimum per day' : kind === 'habit' ? 'Target share of days (%)' : 'Target per period');
+  let targetLabel = $derived(kind === 'limit' ? t("Maximum per period", $locale) : kind === 'minimum' ? t("Minimum per day", $locale) : kind === 'habit' ? t("Target share of days (%)", $locale) : t("Target per period", $locale));
   let canShowOnToday = $derived((sourceKind === 'manual' && kind === 'minimum') || ['habit', 'days', 'abstinence'].includes(kind));
   let PreviewIcon = $derived(style === 'circles' ? challengeSymbolIcons.circle : challengeSymbolIcons[symbol]);
 
@@ -84,8 +83,8 @@
   let suggestion = $derived(!challenge && sourceKind === 'manual' && name.trim()
     ? choices.find(item => !item.archived && (' ' + name.trim().toLowerCase() + ' ').includes(' ' + item.name.toLowerCase() + ' ')) : undefined);
   let countsNo = $derived(kind === 'abstinence' && sourceKind === 'tracker');
-  let frequency = $derived(daily ? 'Every day' : target + (target === 1 ? ' day' : ' days') +
-    (schedule === 'week' ? ' per week' : schedule === 'month' ? ' per month' : schedule === 'year' ? ' per year' : ' in total'));
+  let frequency = $derived(daily ? t("Every day", $locale) : target + ' ' + t(target===1?'day':'days',$locale) +
+    ' ' + t(schedule === 'week' ? 'per week' : schedule === 'month' ? 'per month' : schedule === 'year' ? 'per year' : 'in total',$locale));
 
   function setFrequency(all: boolean) {
     if (daily === all) return;
@@ -123,12 +122,12 @@
       if (numeric && sourceKind === 'tracker' && selectedTracker?.unit &&
         ['lifestyle:water-intake', 'lifestyle:fasting', 'lifestyle:sleep-duration'].includes(selectedTracker.id) &&
         convertChallengeValue(1, selectedTracker.unit, unit) === undefined) {
-        throw new Error('Choose a unit compatible with ' + selectedTracker.name + '.');
+        throw new Error(t("Choose a unit compatible with ", $locale) + selectedTracker.name + '.');
       }
       const source: ChallengeSource = sourceKind === 'tracker' || sourceKind === 'dietary'
         ? { kind: sourceKind, trackerId } : { kind: sourceKind };
       const rules: ChallengeRules = {
-        start: first, end: last, recurrence, kind, source,
+        start: first, end: last, recurrence, kind, source, weekStart: initial.weekStart ?? 0,
         target: fixedRange && kind === 'abstinence' && everyDay ? dayCount(fixedRange) : target,
         everyDay: kind === 'abstinence' && everyDay ? true : undefined,
         unit: numeric ? unit.trim() : undefined,
@@ -136,163 +135,169 @@
         limitBasis: kind === 'limit' ? limitBasis : undefined
       };
       saving = true;
-      await saveChallenge(challenge?.id, { name: name.trim(), description: description.trim(), color, style, symbol,
-        showOnToday: canShowOnToday ? showOnToday : undefined }, rules, today, 'trackerId' in source && source.trackerId === enableId ? enableId : undefined);
+      await saveChallenge(challenge?.id, { name: (challenge || template) && name.trim() === displayName((challenge || template)!, $locale) ? (challenge || template)!.name : name.trim(), description: (challenge || template) && description.trim() === displayDescription((challenge || template)!, $locale) ? (challenge || template)!.description : description.trim(), color, style, symbol,
+        showOnToday: canShowOnToday ? showOnToday : undefined }, rules, today, standard && 'trackerId' in source ? source.trackerId : 'trackerId' in source && source.trackerId===enableId?enableId:undefined);
       close(true);
     } catch (issue) {
-      advancedOpen = true;
-      error = issue instanceof Error ? issue.message : 'The challenge could not be saved.';
+      if(!standard) advancedOpen = true;
+      error = issue instanceof Error ? issue.message : t("The challenge could not be saved.", $locale);
     } finally { saving = false; }
   }
 </script>
 
 {#snippet enableOption()}
-  {#if (sourceKind === 'tracker' || sourceKind === 'dietary') && sourceTracker && !sourceTracker.enabled && !sourceTracker.archived}
+  {#if standard && sourceTracker && !sourceTracker.enabled}<p class="journal-key form-wide">{t('Starting this challenge also enables its required journal tracker.',$locale)}</p>
+  {:else if (sourceKind === 'tracker' || sourceKind === 'dietary') && sourceTracker && !sourceTracker.enabled && !sourceTracker.archived}
     <label class="inline-field form-wide enable-linked">
       <input type="checkbox" checked={enableId === trackerId} onchange={event => enableId = event.currentTarget.checked ? trackerId : ''} />
-      Turn on {sourceTracker.name} in my journal when I save
+      {t("Turn on", $locale)} {displayName(sourceTracker, $locale)} {t("in my journal when I save", $locale)}
     </label>
   {/if}
 {/snippet}
 
+{#if template?.id === 'plants'}
+  <div class="template-explanation"><p>{t("A varied plant diet was associated with greater gut microbiome diversity in the American Gut Project. Fruit, vegetables, grains, legumes, nuts, seeds, herbs and spices can contribute. Each distinct plant counts once per week under the existing counting rules. Thirty is a challenge goal, not a medical threshold.", $locale)}</p><a href="https://journals.asm.org/doi/10.1128/mSystems.00031-18" target="_blank" rel="noreferrer">{t("American Gut Project", $locale)}</a></div>
+{/if}
+<Evidence expanded={standard} explanation={template?.rules.source.kind==='tracker'||template?.rules.source.kind==='dietary'?trackerExplanation(template.rules.source.trackerId):undefined} />
 <form class="editor challenge-editor" onsubmit={submit}>
   <div class="field-grid">
-    <label>Name <input required maxlength="80" bind:value={name} /></label>
-    <label>Schedule
+    {#if !standard}<label>{t("Name", $locale)} <input required maxlength="80" bind:value={name} /></label>{/if}
+    <label>{t("Schedule", $locale)}
       <select bind:value={schedule}>
-        <option value="ongoing">Ongoing · no reset</option>
-        <option value="fixed">Fixed number of days</option>
-        <option value="week">Weekly target</option>
-        <option value="month">Monthly target</option>
-        <option value="year">Yearly target</option>
+        <option value="ongoing">{t("Ongoing · no reset", $locale)}</option>
+        <option value="fixed">{t("Fixed number of days", $locale)}</option>
+        <option value="week">{t("Weekly target", $locale)}</option>
+        <option value="month">{t("Monthly target", $locale)}</option>
+        <option value="year">{t("Yearly target", $locale)}</option>
       </select>
     </label>
     {#if simple && !advancedOpen}
-      <label>What counts?
+      {#if !standard}<label>{t("What counts?", $locale)}
         <select value={sourceKind === 'manual' ? '' : trackerId} onchange={event => {
           trackerId = event.currentTarget.value;
           sourceKind = !trackerId ? 'manual' : trackerId.startsWith('abstinence:') ? 'dietary' : 'tracker';
         }}>
-          <option value="">I’ll log this habit myself</option>
+          <option value="">{t("I’ll log this habit myself", $locale)}</option>
           {#each choices.filter(item => !item.archived || item.id === trackerId) as item}
-            <option value={item.id}>{item.name} · {kind === 'abstinence' && !item.id.startsWith('abstinence:') ? 'No' : 'Yes'}{item.enabled ? '' : ' (disabled)'}</option>
+            <option value={item.id}>{displayName(item, $locale)} · {kind === 'abstinence' && !item.id.startsWith('abstinence:') ? t("No", $locale) : t("Yes", $locale)}{item.enabled ? '' : t(" (disabled)", $locale)}</option>
           {/each}
         </select>
       </label>
       <p class="journal-key form-wide">
-        {#if sourceKind === 'manual'}Manual check-ins stay in Challenges. Choose a journal tracker to compare this habit in Patterns.
+        {#if sourceKind === 'manual'}{t("Manual check-ins stay in Challenges. Choose a journal tracker to compare this habit in Patterns.", $locale)}
           {#if suggestion}
             <button type="button" class="text-button" onclick={() => {
               if (!suggestion) return;
               trackerId = suggestion.id;
               sourceKind = trackerId.startsWith('abstinence:') ? 'dietary' : 'tracker';
-            }}>Link {suggestion.name}</button>
+            }}>{t("Link", $locale)} {displayName(suggestion, $locale)}</button>
           {/if}
         {:else}
-          {countsNo ? 'Choose No for ' + sourceTracker?.name + ' to count the day.' : sourceKind === 'dietary' ? 'Only confirmed days count.' : 'Yes counts toward this challenge.'}
-          {#if sourceTracker?.enabled}Your answer also updates Patterns.{/if}
+          {countsNo ? t("Choose No for ", $locale) + displayName(sourceTracker, $locale) + t(" to count the day.", $locale) : sourceKind === 'dietary' ? t("Only confirmed days count.", $locale) : t("Yes counts toward this challenge.", $locale)}
+          {#if sourceTracker?.enabled}{t("Your answer also updates Patterns.", $locale)}{/if}
         {/if}
       </p>
       {@render enableOption()}
-      <div class="form-wide frequency" role="group" aria-label="How often?">
-        <span>How often?</span>
-        <button type="button" aria-pressed={daily} onclick={() => setFrequency(true)}>Every day</button>
-        <button type="button" aria-pressed={!daily} onclick={() => setFrequency(false)}>{schedule === 'week' ? 'Days per week' : schedule === 'month' ? 'Days per month' : schedule === 'year' ? 'Days per year' : 'Set a total'}</button>
+      {/if}{#if standard}{@render enableOption()}{/if}
+      <div class="form-wide frequency" role="group" aria-label={t("How often?", $locale)}>
+        <span>{t("How often?", $locale)}</span>
+        <button type="button" aria-pressed={daily} onclick={() => setFrequency(true)}>{t("Every day", $locale)}</button>
+        <button type="button" aria-pressed={!daily} onclick={() => setFrequency(false)}>{schedule === 'week' ? t("Days per week", $locale) : schedule === 'month' ? t("Days per month", $locale) : schedule === 'year' ? t("Days per year", $locale) : t("Set a total", $locale)}</button>
       </div>
       {#if !daily}
-        <label>{schedule === 'week' ? 'Days per week' : 'Number of days'}
+        <label>{schedule === 'week' ? t("Days per week", $locale) : t("Number of days", $locale)}
           <input type="number" bind:value={target} min="1" max={schedule === 'week' ? 7 : undefined} step="1" required />
         </label>
       {/if}
     {:else if !advancedOpen}
-      <p class="journal-key form-wide">{description || challengeKinds[kind]}</p>
+      <p class="journal-key form-wide">{description || t(challengeKinds[kind], $locale)}</p>
       {@render enableOption()}
-      <label>{kind === 'minimum' ? 'Daily minimum' : kind === 'limit' ? 'Maximum' : kind === 'habit' ? 'Target share of days (%)' : 'Target'}{unit ? ' (' + unit + ')' : ''}
+      <label>{kind === 'minimum' ? t("Daily minimum", $locale) : kind === 'limit' ? t("Maximum", $locale) : kind === 'habit' ? t("Target share of days (%)", $locale) : t("Target", $locale)}{unit ? ' (' + unit + ')' : ''}
         <input type="number" bind:value={target} min={kind === 'limit' ? 0 : numeric ? .000001 : 1} step={numeric ? 'any' : '1'} required />
       </label>
     {/if}
-    <label>Start date <input required type="date" bind:value={start} /></label>
+    <label>{t("Start date", $locale)} <input required type="date" bind:value={start} /></label>
     {#if schedule === 'fixed'}
-      <label>Duration (days) <input required type="number" min="1" step="1" bind:value={duration} /></label>
+      <label>{t("Duration (days)", $locale)} <input required type="number" min="1" step="1" bind:value={duration} /></label>
     {:else if schedule !== 'ongoing'}
-      <label>End date (optional) <input type="date" bind:value={cutoff} /></label>
+      <label>{t("End date (optional)", $locale)} <input type="date" bind:value={cutoff} /></label>
     {/if}
   </div>
-  {#if fixedRange}
-    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}{formatRange(fixedRange)} &middot; {duration} {duration === 1 ? 'day' : 'days'}</p>
+  {#if !standard}{#if fixedRange}
+    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}{formatRange(fixedRange)} &middot; {duration} {duration === 1 ? t("day", $locale) : t("days", $locale)}</p>
   {:else if schedule === 'ongoing'}
-    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}No end date. Progress adds up without a reset.</p>
+    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}{t("No end date. Progress adds up without a reset.", $locale)}</p>
   {:else if schedule !== 'fixed'}
-    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}A new {schedule} starts {schedule === 'week' ? 'each Monday' : schedule === 'month' ? 'on the first of each month' : 'each January 1'}. Your history stays saved.</p>
+    <p class="schedule-summary">{simple ? frequency + ' · ' : ''}{t(schedule==='week'?(initial.weekStart===5?'A new week starts every Saturday.':initial.weekStart===6?'A new week starts every Sunday.':'A new week starts every Monday.'):schedule==='month'?'A new month starts on the first of each month.':'A new year starts on January 1.',$locale)} {t('Your history stays saved.',$locale)}</p>
   {/if}
-  <details class="journal-picker" bind:open={advancedOpen}>
-    <summary>Advanced settings</summary>
+  {/if}{#if !standard}<details class="journal-picker" bind:open={advancedOpen}>
+    <summary>{t("Advanced settings", $locale)}</summary>
     <div class="field-grid">
-    <label>Challenge type
+    <label>{t("Challenge type", $locale)}
       <select bind:value={kind} onchange={updateKind}>
-        {#each Object.entries(challengeKinds) as [id, label]}<option value={id}>{label}</option>{/each}
+        {#each Object.entries(challengeKinds) as [id, label]}<option value={id}>{t(label, $locale)}</option>{/each}
       </select>
     </label>
-    <label>How to count progress
+    <label>{t("How to count progress", $locale)}
       <select bind:value={sourceKind}>
-        <option value="manual">Manual tracking</option>
-        <option value="tracker">Linked tracker</option>
-        {#if ['habit', 'days', 'abstinence'].includes(kind)}<option value="dietary">Dietary assessment</option>{/if}
-        {#if kind === 'unique'}<option value="plants">Identified plants from food and meals</option>{/if}
+        <option value="manual">{t("Manual tracking", $locale)}</option>
+        <option value="tracker">{t("Linked tracker", $locale)}</option>
+        {#if ['habit', 'days', 'abstinence'].includes(kind)}<option value="dietary">{t("Dietary assessment", $locale)}</option>{/if}
+        {#if kind === 'unique'}<option value="plants">{t("Identified plants from food and meals", $locale)}</option>{/if}
       </select>
     </label>
     {#if kind === 'limit'}
-      <label>Limit measured in
-        <select bind:value={limitBasis}><option value="days">Days with consumption</option><option value="events">Intake events</option><option value="quantity">Measured quantity</option></select>
+      <label>{t("Limit measured in", $locale)}
+        <select bind:value={limitBasis}><option value="days">{t("Days with consumption", $locale)}</option><option value="events">{t("Intake events", $locale)}</option><option value="quantity">{t("Measured quantity", $locale)}</option></select>
       </label>
     {/if}
     {#if numeric}
-      <label>Unit <input required maxlength="24" bind:value={unit} placeholder="e.g. L, min, km" /></label>
+      <label>{t("Unit", $locale)} <input required maxlength="24" bind:value={unit} placeholder={t("e.g. L, min, km", $locale)} /></label>
       {#if sourceKind === 'tracker'}
-        <label>Measurement source
-          <select bind:value={stream}><option value="daily">Daily values</option><option value="events">Event values</option></select>
+        <label>{t("Measurement source", $locale)}
+          <select bind:value={stream}><option value="daily">{t("Daily values", $locale)}</option><option value="events">{t("Event values", $locale)}</option></select>
         </label>
       {/if}
     {/if}
     {#if sourceKind === 'tracker' || sourceKind === 'dietary'}
-      <label>Linked tracker
+      <label>{t("Linked tracker", $locale)}
         <select bind:value={trackerId} onchange={() => {
           if (numeric && !unit.trim()) unit = choices.find(({ id }) => id === trackerId)?.unit ?? '';
         }}>
-          <option value="">Select a tracker</option>
+          <option value="">{t("Select a tracker", $locale)}</option>
           {#each choices as tracker (tracker.id)}
-            <option value={tracker.id}>{tracker.name}{tracker.archived ? ' (archived)' : tracker.enabled ? '' : ' (disabled)'}</option>
+            <option value={tracker.id}>{displayName(tracker, $locale)}{tracker.archived ? t(" (archived)", $locale) : tracker.enabled ? '' : t(" (disabled)", $locale)}</option>
           {/each}
         </select>
       </label>
     {/if}
     {#if advancedOpen}{@render enableOption()}{/if}
     {#if kind === 'abstinence'}
-      <label class="inline-field"><input type="checkbox" bind:checked={everyDay} /> Target every eligible day</label>
+      <label class="inline-field"><input type="checkbox" bind:checked={everyDay} /> {t("Target every eligible day", $locale)}</label>
     {/if}
     {#if kind !== 'abstinence' || !everyDay}
-      <label>{targetLabel}
+      <label>{t(targetLabel, $locale)}
         <input type="number" bind:value={target} min={kind === 'limit' ? 0 : numeric ? .000001 : 1}
           max={kind === 'habit' ? 100 : undefined} step={numeric ? 'any' : '1'} required />
       </label>
     {/if}
     {#if canShowOnToday}
-      <label class="inline-field"><input type="checkbox" bind:checked={showOnToday} /> Show on Today</label>
+      <label class="inline-field"><input type="checkbox" bind:checked={showOnToday} /> {t("Show on Today", $locale)}</label>
     {/if}
 
-      <label>Description <textarea rows="2" maxlength="400" bind:value={description}></textarea></label>
-      <label>Visualisation
-        <select bind:value={style}>{#each Object.entries(challengeStyles) as [id, label]}<option value={id}>{label}</option>{/each}</select>
+      <label>{t("Description", $locale)} <textarea rows="2" maxlength="400" bind:value={description}></textarea></label>
+      <label>{t("Visualisation", $locale)}
+        <select bind:value={style}>{#each Object.entries(challengeStyles) as [id, label]}<option value={id}>{t(label, $locale)}</option>{/each}</select>
       </label>
-      <label>Symbol
-        <select bind:value={symbol}>{#each Object.entries(challengeSymbols) as [id, label]}<option value={id}>{label}</option>{/each}</select>
+      <label>{t("Symbol", $locale)}
+        <select bind:value={symbol}>{#each Object.entries(challengeSymbols) as [id, label]}<option value={id}>{t(label, $locale)}</option>{/each}</select>
       </label>
-      <label>Colour <input type="color" bind:value={color} /></label>
+      <label>{t("Colour", $locale)} <input type="color" bind:value={color} /></label>
     </div>
   <figure class="challenge-preview" style:--challenge-color={color}>
-    <figcaption>{challengeStyles[style]} preview</figcaption>
+    <figcaption>{t(challengeStyles[style], $locale)} {t("preview", $locale)}</figcaption>
     {#if style === 'bar'}
-      <meter min="0" max="7" value="3" aria-label="Example progress"></meter>
+      <meter min="0" max="7" value="3" aria-label={t("Example progress", $locale)}></meter>
     {:else if style === 'calendar'}
       <div class="challenge-calendar" aria-hidden="true">
         {#each [1, 2, 3, 4, 5, 6, 7] as day}<span class="challenge-day" class:filled={day <= 3}>{day}</span>{/each}
@@ -304,12 +309,12 @@
     {/if}
   </figure>
   {#if challenge}
-    <p class="journal-key">Changing dates applies these settings to the open period. Other recurring edits start next period. Closed periods retain their original rules. Entries outside the new dates stay saved.</p>
+    <p class="journal-key">{t("Changing dates applies these settings to the open period. Other recurring edits start next period. Closed periods retain their original rules. Entries outside the new dates stay saved.", $locale)}</p>
   {/if}
-  </details>
-  {#if error}<p role="alert">{error}</p>{/if}
+  </details>{/if}
+  {#if error}<p role="alert">{t(error, $locale)}</p>{/if}
   <div class="actions sheet-actions">
-    <button class="primary" type="submit" disabled={saving}>{template && !challenge ? 'Start challenge' : 'Save challenge'}</button>
-    <button type="button" onclick={() => close()}>Cancel</button>
+    <button class="primary" type="submit" disabled={saving}>{template && !challenge ? t("Start challenge", $locale) : t("Save challenge", $locale)}</button>
+    <button type="button" onclick={() => close()}>{t("Cancel", $locale)}</button>
   </div>
 </form>

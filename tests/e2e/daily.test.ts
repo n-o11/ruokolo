@@ -20,13 +20,12 @@ async function details(page: Page, name: string) {
 }
 
 async function enable(page: Page, group: string, names: string[]) {
-  const catalogue = page.locator('#catalogue');
-  const module = catalogue.locator('details').filter({ has: page.getByText(group, { exact: true }) });
-  if ((await module.getAttribute('open')) === null) await module.locator('summary').click();
   for (const name of names) {
-    const button = module.getByRole('button', { name, exact: true });
-    await button.click();
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    const section = page.locator('#catalogue details').filter({has:page.getByRole('button',{name,exact:true,includeHidden:true})});
+    if(await section.getAttribute('open')===null)await section.locator('summary').click();
+    const button=section.getByRole('button',{name,exact:true});await button.click();
+    if(['Water intake','Walking'].includes(name)){const setup=page.getByRole('dialog',{name,exact:true});if(name==='Water intake')await setup.getByLabel('Recording mode').selectOption('amount');await setup.getByRole('button',{name:'Save tracker'}).click();await expect(setup).toHaveCount(0);}
+    await expect(button).toHaveAttribute('aria-pressed','true');
   }
 }
 
@@ -41,8 +40,8 @@ async function actions(page: Page, name: string) {
 test('onboards, backdates a touch observation and persists all four states and review', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 760 });
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'What matters to you?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Food', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome to Ruokolo' })).toBeVisible();
+  await page.getByRole('button', { name: 'Food & Drinks', exact: true }).click();
   await page.getByRole('button', { name: 'Get started' }).click();
   await expect(tracker(page, 'Fruit')).toBeVisible();
   await expect(tracker(page, 'Eggs')).toHaveCount(0);
@@ -67,7 +66,7 @@ test('onboards, backdates a touch observation and persists all four states and r
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(fruit).toHaveAttribute('data-observation', 'missing');
   await details(page, 'Fruit');
-  for (const [label, value] of [['No', 'negative'], ['Unknown', 'unknown'], ['Not recorded', 'missing'], ['Unknown', 'unknown']]) {
+  for (const [label, value] of [['No', 'negative'], ["I don't know", 'unknown'], ['Remove entry', 'missing'], ["I don't know", 'unknown']]) {
     const button = sheet(page).getByRole('button', { name: label, exact: true });
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -77,8 +76,7 @@ test('onboards, backdates a touch observation and persists all four states and r
   await page.getByLabel('Day note', { exact: true }).fill('Synthetic test note');
   await page.getByRole('button', { name: 'Save day note' }).click();
   await expect(page.getByText('Day note saved.')).toBeVisible();
-  await page.getByRole('button', { name: 'Mark reviewed' }).click();
-  await expect(page.locator('.day-footer')).toContainText('Reviewed');
+  await expect(page.getByRole('button', {name:'Mark reviewed'})).toHaveCount(0);
   await expect(tracker(page, 'Vegetables')).toHaveAttribute('data-observation', 'missing');
 
   await page.reload();
@@ -88,7 +86,7 @@ test('onboards, backdates a touch observation and persists all four states and r
   await expect(fruit).toHaveAttribute('data-observation', 'unknown');
   await page.getByRole('button', { name: /^(Add|Edit) note$/ }).click();
   await expect(page.getByLabel('Day note', { exact: true })).toHaveValue('Synthetic test note');
-  await expect(page.locator('.day-footer')).toContainText('Reviewed');
+  await expect(page.getByText('Reviewed',{exact:true})).toHaveCount(0);
 });
 
 test('configures a custom tracker and preserves repeat events and explicit zero after archiving', async ({ page }) => {
@@ -159,7 +157,7 @@ test('configures a custom tracker and preserves repeat events and explicit zero 
 
 test('persists grouping, favourite order, colour, collapse and disabled state', async ({ page }) => {
   await page.goto('settings/#trackers');
-  await enable(page, 'Food & drinks', ['Fruit', 'Vegetables', 'Eggs']);
+  await enable(page, 'Food & Drinks', ['Fruit', 'Vegetables', 'Eggs']);
   await actions(page, 'Vegetables');
   await page.getByRole('button', { name: 'Move Vegetables up' }).click();
   await page.getByRole('button', { name: 'Favourite Eggs' }).click();
@@ -193,15 +191,15 @@ test('persists grouping, favourite order, colour, collapse and disabled state', 
 
 test('keeps multiple meal origins and reports uncertainty and food conflicts separately', async ({ page }) => {
   await page.goto('settings/#trackers');
-  await enable(page, 'Food & drinks', ['Dairy', 'Fruit']);
-  await enable(page, 'Meal origin & ingredient knowledge', ['Home-cooked meals', 'Takeaway/delivery']);
-  await enable(page, 'Abstinence & dietary patterns', ['Vegan day', 'Dairy-free']);
+  await enable(page, 'Food & Drinks', ['Dairy', 'Fruit']);
+  await enable(page, 'Eating Habits', ['Home-cooked meals', 'Restaurant, takeaway & delivery']);
+  await enable(page, 'Abstinence', ['Vegan day', 'Dairy-free']);
   await nav(page, 'Today');
   await tracker(page, 'Vegan day').getByRole('button', { name: 'Yes: Vegan day' }).click();
   await details(page, 'Vegan day');
   await expect(sheet(page).getByText('Confirmed by you')).toBeVisible();
   await closeSheet(page);
-  for (const [name, ingredients] of [['Home-cooked meals', 'known'], ['Takeaway/delivery', 'unknown']]) {
+  for (const [name, ingredients] of [['Home-cooked meals', 'known'], ['Restaurant, takeaway & delivery', 'unknown']]) {
     await details(page, name);
     await sheet(page).getByRole('button', { name: 'Add event' }).click();
     await sheet(page).getByLabel('Ingredient knowledge').selectOption(ingredients);
@@ -229,7 +227,7 @@ test('keeps multiple meal origins and reports uncertainty and food conflicts sep
   await details(page, 'Home-cooked meals');
   await expect(sheet(page).getByText('Ingredients: Known')).toBeVisible();
   await closeSheet(page);
-  await details(page, 'Takeaway/delivery');
+  await details(page, 'Restaurant, takeaway & delivery');
   await expect(sheet(page).getByText('Ingredients: Unknown')).toBeVisible();
   await closeSheet(page);
   await details(page, 'Vegan day');
@@ -243,8 +241,8 @@ test('keeps multiple meal origins and reports uncertainty and food conflicts sep
 
 test('scopes the symptom shortcut to enabled trackers and preserves reported symptoms', async ({ page }) => {
   await page.goto('settings/#trackers');
-  await enable(page, 'Symptoms & wellbeing', ['Headache', 'Cough']);
-  await enable(page, 'Activity & lifestyle', ['Yoga']);
+  await enable(page, 'Physical wellbeing', ['Headache', 'Cough']);
+  await enable(page, 'Physical Activity', ['Yoga']);
   await nav(page, 'Today');
   await expect(tracker(page, 'Headache')).toHaveAttribute('data-observation', 'missing');
   await tracker(page, 'Headache').getByRole('button', { name: 'Yes: Headache' }).click();
@@ -261,11 +259,11 @@ test('scopes the symptom shortcut to enabled trackers and preserves reported sym
 
 test('checks off a snack-free day and prevents a contradictory snack log', async ({ page }) => {
   await page.goto('./');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await nav(page, 'Settings');
   await page.getByRole('link', { name: /My trackers/ }).click();
-  await enable(page, 'Abstinence & dietary patterns', ['Snack-free']);
-  await enable(page, 'Food & drinks', ['Chips & salty snacks']);
+  await enable(page, 'Abstinence', ['Snack-free']);
+  await enable(page, 'Food & Drinks', ['Chips & salty snacks']);
   await nav(page, 'Today');
   const goal = tracker(page, 'Snack-free');
   await goal.getByRole('button', { name: 'Yes: Snack-free' }).click();

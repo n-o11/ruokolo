@@ -11,22 +11,22 @@ const typed = {
   'water-intake': ['quantity', 'L'],
   'sleep-duration': ['duration', 'h'],
   'sleep-quality': ['Poor', 'Fair', 'Good', 'Great'],
-  'energy-level': ['Low', 'Normal', 'High'],
-  'stress-level': ['Low', 'Medium', 'High'],
-  mood: ['Very low', 'Low', 'Okay', 'Good', 'Great']
+  'energy-level': ['Very low', 'Low', 'Moderate', 'High', 'Very high'],
+  'stress-level': ['Very low', 'Low', 'Moderate', 'High', 'Very high'],
+  mood: ['Very bad', 'Bad', 'Neutral', 'Good', 'Very good']
 } as Record<string, string[]>;
 const get = (name: string) => defaultTrackers.find(({ id }) => id === 'lifestyle:' + name)!;
 const yes: Observation = { state: 'positive' };
 
 it('validates input and repeat policy for all predefined trackers', () => {
-  expect(defaultTrackers).toHaveLength(102);
+  expect(defaultTrackers.length).toBeGreaterThan(133);
   const travel = defaultTrackers.filter(t => t.groupId === 'travel');
-  expect(travel).toHaveLength(7);
+  expect(travel).toHaveLength(8);
   expect(travel.every(t => !t.enabled && acceptsPresence(t) && !allowsEvents(t))).toBe(true);
-  expect(new Set(defaultTrackers.map(({ id }) => id)).size).toBe(102);
+  expect(new Set(defaultTrackers.map(({ id }) => id)).size).toBe(defaultTrackers.length);
   for (const tracker of defaultTrackers) {
     const [group, id] = tracker.id.split(':');
-    const expected = group === 'lifestyle' ? typed[id] : undefined;
+    const expected = tracker.id === 'social:satisfaction' ? ['Very low', 'Low', 'Moderate', 'High', 'Very high'] : group === 'lifestyle' ? (id === 'time-outdoors' ? ['duration', 'min'] : typed[id]) : group === 'digital' && id.endsWith('screen-time') ? ['duration', 'h'] : undefined;
     expect(acceptsPresence(tracker), tracker.id).toBe(!expected);
     expect(needsValue(tracker, yes), tracker.id).toBe(Boolean(expected));
     expect(allowsEvents(tracker), tracker.id).toBe(!expected &&

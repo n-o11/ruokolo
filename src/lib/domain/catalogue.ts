@@ -1,3 +1,4 @@
+import { acceptanceGroups, additions, categoryFor } from './acceptance-catalogue';
 import type { TrackerDefinition, TrackerKind } from './trackers';
 
 type CatalogueEntry = readonly [id: string, name: string, kind?: TrackerKind, unit?: string];
@@ -18,6 +19,7 @@ const catalogue: readonly {
       ['whole-grains','Whole grains'],
       ['fermented-foods','Fermented foods'],
       ['dairy','Dairy'],
+      ['lactose','Lactose'], ['fruit-juice','Fruit juice'], ['smoothies','Smoothies'], ['energy-drinks','Energy drinks'],
       ['eggs','Eggs'],
       ['red-meat','Red meat'],
       ['processed-meat','Processed meat'],
@@ -73,7 +75,10 @@ const catalogue: readonly {
       ['feeling-cold','Feeling cold'],
       ['skin-irritation','Skin irritation'],
       ['fever','Fever'],
-      ['joint-pain','Joint pain']
+      ['joint-pain','Joint pain'],
+      ['breakouts','Breakouts'], ['oily-skin','Oily skin'], ['dry-skin','Dry skin'],
+      ['difficulty-concentrating','Difficulty concentrating'], ['brain-fog','Brain fog'],
+      ['irritability','Irritability'], ['tired-eyes','Tired eyes'], ['daytime-sleepiness','Daytime sleepiness']
     ]
   },
   {
@@ -102,6 +107,11 @@ const catalogue: readonly {
       ['yoga','Yoga'],
       ['workout','Workout'],
       ['walking','Walking'],
+      ['running','Running'], ['hiking','Hiking'], ['pilates','Pilates'],
+      ['strength-training','Strength training'], ['cardio','Cardio'], ['stretching','Stretching'],
+      ['dancing','Dancing'], ['team-sports','Team sports'],
+      ['time-outdoors','Time outdoors','duration','min'],
+      ['late-night-eating','Late-night eating'], ['social-interaction','Social interaction'],
       ['cycling','Cycling'],
       ['swimming','Swimming'],
       ['meditation','Meditation'],
@@ -145,6 +155,16 @@ const catalogue: readonly {
     ]
   },
   {
+    id: 'digital', name: 'Digital habits', entries: [
+      ['screen-free-morning','Screen-free first 30 minutes after waking'],
+      ['screen-free-bedtime','Screen-free last 30 minutes before bed'],
+      ['recreational-screen-time','Recreational screen time','duration','h'],
+      ['work-study-screen-time','Work & study screen time','duration','h'],
+      ['social-media','Social media'], ['phone-in-bed','Phone in bed'],
+      ['gaming','Gaming'], ['screen-free-evening','Screen-free evening']
+    ]
+  },
+  {
     id: 'travel',
     name: 'Travel & Routine',
     entries: [
@@ -159,11 +179,19 @@ const catalogue: readonly {
   }
 ];
 
-export const trackerGroups = catalogue.map(({ id, name }) => ({ id, name }));
 
-export const defaultTrackers: TrackerDefinition[] = catalogue.flatMap(({ id: groupId, entries }) =>
+
+const originalTrackers: TrackerDefinition[] = catalogue.flatMap(({ id: groupId, entries }) =>
   entries.map(([id, name, kind = 'presence', unit], order) => ({
     id: `${groupId}:${id}`, name, groupId, kind, unit, order,
-    enabled: false, pinned: false, archived: false
+    enabled: false, pinned: false, archived: false,
+    ...(['energy-level','stress-level'].includes(id) ? { labels: ['Very low', 'Low', 'Moderate', 'High', 'Very high'] } : {})
   }))
 );
+
+export const trackerGroups = acceptanceGroups;
+export const defaultTrackers = [...originalTrackers.map(t => ({...t, groupId: categoryFor(t)})), ...additions];
+
+for(const [id,name,groupId] of [['weather:daily','Weather & environment','weather'],['work:daily','Work & time off','work'],['social:outdoors','Time outdoors context','social'],['weather:mixed','Mixed weather','weather'],['meals:eating-out','Restaurant, takeaway & delivery','meals']]) defaultTrackers.push({id,name,groupId,kind:'presence',order:200,enabled:false,pinned:false,archived:false});
+
+for(const tracker of defaultTrackers)tracker.groupId=categoryFor(tracker);

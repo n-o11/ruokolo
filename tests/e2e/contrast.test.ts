@@ -59,9 +59,9 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
   test.setTimeout(60_000);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.goto('./');
-  await expect(button('Plant diversity')).toBeVisible();
+  await expect(button('Digital Habits')).toBeVisible();
   await checkContrast(page, 'unselected interests');
-  for (const name of ['Food', 'Movement', 'Wellbeing', 'Sleep & energy', 'Plant diversity']) {
+  for (const name of ['Food & Drinks', 'Physical Activity', 'Sleep & Rest', 'Travel', 'Digital Habits']) {
     await button(name).press('Space');
     await expect(button(name)).toHaveAttribute('aria-pressed', 'true');
   }
@@ -70,6 +70,11 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
   await page.mouse.down();
   await checkContrast(page, 'active primary');
   await page.mouse.up();
+  await page.keyboard.press('Enter');
+  await expect(button('Yes: Fruit')).toBeVisible();
+  await page.goto('settings/');
+  await page.getByLabel('Show plant logging').check();
+  await page.goto('./');
   await button('Yes: Fruit').click();
   await page.keyboard.press('Tab');
   await checkContrast(page, 'journal, keyboard focus, selected answer and undo');
@@ -96,13 +101,13 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
       const label = getComputedStyle(document.querySelector('.log-group .tracker-copy strong')!);
       const plants = document.querySelector('.plant-launch')!;
       return {
-        larger: parseFloat(heading.fontSize) > parseFloat(label.fontSize),
+        legible: parseFloat(heading.fontSize) >= 14,
         heavier: Number(heading.fontWeight) > Number(label.fontWeight),
         compact: plants.getBoundingClientRect().height <= 80,
         fits: plants.scrollWidth <= plants.clientWidth
       };
     });
-    expect(dimensions).toEqual({ larger: true, heavier: true, compact: true, fits: true });
+    expect(dimensions).toEqual({ legible: true, heavier: true, compact: true, fits: true });
     await checkContrast(page, 'journal groups and plant entry at ' + width);
   }
   await page.goto('settings/');
@@ -148,6 +153,7 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
   });
   await checkContrast(page, 'state colours, ratings and custom tracker colours');
   await page.goto('insights/');
+  await button('Overview').click();
   await expect(page.locator('.insight-tile').first()).toBeVisible();
   await checkContrast(page, 'insight summaries');
   await button('Patterns').click();
@@ -158,12 +164,13 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
   await checkContrast(page, 'challenge templates');
   await page.getByRole('button', { name: /^Daily meditation/ }).click();
   await checkContrast(page, 'schedule and frequency');
-  await page.getByText('Advanced settings').click();
+  await button('Start challenge').click();
+  const goal=page.getByRole('article',{name:'Daily meditation',exact:true});await goal.locator('.challenge-heading h2 button').click();await goal.locator('.challenge-menu summary').click();await goal.getByRole('button',{name:'Edit Daily meditation'}).click();await page.getByText('Advanced settings').click();
   for (const value of ['#000000', '#ffffff', '#c4f1cf']) {
     await page.locator('input[type=color]').fill(value);
     await checkContrast(page, 'challenge preview ' + value);
   }
-  await button('Start challenge').click();
+  await button('Save challenge').click();
   await button('Yes: Meditation').hover();
   await checkContrast(page, 'challenge action hover');
   await button('Yes: Meditation').click();

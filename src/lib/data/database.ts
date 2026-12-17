@@ -1,3 +1,4 @@
+import { upgradeEnergy, upgradeStress } from '../domain/upgrades';
 import Dexie, { type EntityTable } from 'dexie';
 import type { LocalDate } from '../domain/local-date';
 import type { DailyObservation, LogEntry, Observation, TrackerDefinition } from '../domain/trackers';
@@ -11,6 +12,10 @@ export type Theme = 'system' | 'light' | 'dark';
 export interface Preferences {
   id: 'preferences';
   theme: Theme;
+  weekStart?: 0 | 5 | 6;
+  unitSystem?: 'metric' | 'us';
+  language?: 'en' | 'de';
+  iconStyle?: 'line' | 'emoji' | 'none';
   onboardingComplete?: boolean;
   advancedControls?: boolean;
   showPlantLogging?: boolean;
@@ -49,6 +54,20 @@ export class EatPatternDatabase extends Dexie {
       plants: 'id', plantAliases: 'key'
     });
     this.version(4).stores({ patterns: 'id' });
+    this.version(5).stores({}).upgrade(async transaction => {
+      const names = ['trackers', 'dailyObservations', 'logEntries', 'patterns'] as const;
+      const [trackers, dailyObservations, logEntries, patterns] = await Promise.all(names.map(name => transaction.table(name).toArray()));
+      const data = { trackers, dailyObservations, logEntries, patterns };
+      upgradeEnergy(data);
+      for (const name of names) await transaction.table(name).bulkPut(data[name]);
+    });
+    this.version(6).stores({}).upgrade(async transaction => {
+      const names = ['trackers', 'dailyObservations', 'logEntries', 'patterns'] as const;
+      const [trackers, dailyObservations, logEntries, patterns] = await Promise.all(names.map(name => transaction.table(name).toArray()));
+      const data = { trackers, dailyObservations, logEntries, patterns };
+      upgradeStress(data);
+      for (const name of names) await transaction.table(name).bulkPut(data[name]);
+    });
     this.on('populate', (transaction) =>
       transaction.table<TrackerDefinition>('trackers').bulkAdd(defaultTrackers)
     );

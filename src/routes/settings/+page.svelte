@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
+  import WhyItMatters from '$lib/ui/WhyItMatters.svelte';
   import { base, resolve } from '$app/paths';
   import TrackerSettings from '$lib/ui/TrackerSettings.svelte';
   import { liveQuery } from 'dexie';
@@ -34,20 +36,30 @@
     });
     return () => subscription.unsubscribe();
   });
-  async function savePreference(patch: { advancedControls?: boolean; showPlantLogging?: boolean }) {
+  async function savePreference(patch: { unitSystem?: 'metric' | 'us'; weekStart?: 0 | 5 | 6; advancedControls?: boolean; showPlantLogging?: boolean; language?: 'en' | 'de'; iconStyle?: 'line' | 'emoji' | 'none' }) {
     try { await db.updatePreferences(patch); error = ''; }
     catch { error = 'Your preference could not be saved.'; }
   }
+  let shared = $state('');
+  async function share() {
+    const url='https://n-o11.github.io/ruokolo/';
+    if(navigator.share) {
+      try { await navigator.share({title:'Ruokolo',url}); return; }
+      catch(e) { if(e instanceof DOMException && e.name==='AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); shared=t('Link copied', $locale); }
+    catch { shared=url; }
+  }
 </script>
 
-<svelte:head><title>Settings · Ruokolo</title></svelte:head>
+<svelte:head><title>{t("Settings · Ruokolo", $locale)}</title></svelte:head>
 {#if ['trackers', 'catalogue', 'data-management', 'install', 'about'].includes(section)}
-  <a class="settings-back" href={resolve('/settings')}><ChevronLeft size={18} /> Settings</a>
+  <a class="settings-back" href={resolve('/settings')}><ChevronLeft size={18} /> {t("Settings", $locale)}</a>
 {/if}
 {#if section === 'trackers' || section === 'catalogue'}
   <TrackerSettings>
     <label class="inline-field"><input type="checkbox" checked={preferences?.advancedControls ?? false}
-      onchange={(event) => savePreference({ advancedControls: event.currentTarget.checked })} /> Show advanced controls</label>
+      onchange={(event) => savePreference({ advancedControls: event.currentTarget.checked })} /> {t("Show advanced controls", $locale)}</label>
   </TrackerSettings>
 {:else if section === 'install'}
   <InstallGuidance />
@@ -55,39 +67,47 @@
   <DataManagement />
 {:else if section === 'about'}
 <section class="settings-section" aria-labelledby="about-ruokolo">
-  <h2 id="about-ruokolo">About Ruokolo</h2>
-  <p>Understand how your lifestyle affects your health.</p>
-  <p>Explore patterns in your lifestyle and health journal. Associations alone cannot establish cause.</p>
-  <p>Source-available under the <a href={base + '/LICENSE'} data-sveltekit-reload>PolyForm Strict License 1.0.0</a>.</p>
-  <p><a href={base + '/THIRD-PARTY-NOTICES.md'} data-sveltekit-reload>Third-party notices</a></p>
+  <h2 id="about-ruokolo">{t("About Ruokolo", $locale)}</h2>
+  <p>{t("Understand how your lifestyle affects your health.", $locale)}</p>
+  <h3>{t('Why Ruokolo?', $locale)}</h3><WhyItMatters />
+  <button onclick={share}>{t('Share Ruokolo', $locale)}</button>
+  {#if shared}<p role="status">{shared}</p>{/if}
+  <p><a href="https://github.com/n-o11/ruokolo/releases" target="_blank" rel="noreferrer">{t("What's new", $locale)}</a></p>
+  <p>{t("Explore patterns in your lifestyle and health journal. Associations alone cannot establish cause.", $locale)}</p>
+  <p>{t("Source-available under the", $locale)} <a href={base + '/LICENSE'} data-sveltekit-reload>{t("PolyForm Strict License 1.0.0", $locale)}</a>.</p>
+  <p><a href={base + '/THIRD-PARTY-NOTICES.md'} data-sveltekit-reload>{t("Third-party notices", $locale)}</a></p>
 </section>
 
 {:else}
-  <h1>Settings</h1>
+  <h1>{t("Settings", $locale)}</h1>
   <div class="settings-home" id="preferences">
-    <a id="trackers" href="#trackers"><Settings2 size={20}/><span>My trackers</span><small>{active} active</small><ChevronRight size={18}/></a>
+    <label id="units"><span>{t('Unit system',$locale)}</span><select aria-label={t('Unit system',$locale)} value={preferences?.unitSystem ?? 'metric'} onchange={e=>savePreference({unitSystem:e.currentTarget.value as 'metric'|'us'})}><option value="metric">{t('Metric',$locale)}</option><option value="us">{t('US customary',$locale)}</option></select></label>
+    <label><span>{t('Week starts on', $locale)}</span><select value={preferences?.weekStart ?? 0} onchange={e => savePreference({weekStart:Number(e.currentTarget.value) as 0|5|6})}><option value={0}>{t('Monday', $locale)}</option><option value={5}>{t('Saturday', $locale)}</option><option value={6}>{t('Sunday', $locale)}</option></select></label>
+    <label><span>{t("Language", $locale)}</span><select aria-label={t("Language", $locale)} value={preferences?.language ?? $locale} onchange={event => savePreference({ language: event.currentTarget.value as 'en' | 'de' })}><option value="en">{t("English", $locale)}</option><option value="de">{t("Deutsch", $locale)}</option></select></label>
+    <h2 class="settings-subheading">{t("Appearance", $locale)}</h2>
+    <label><span>{t("Tracker icons", $locale)}</span><select aria-label={t("Tracker icons", $locale)} value={preferences?.iconStyle ?? 'line'} onchange={event => savePreference({ iconStyle: event.currentTarget.value as 'line' | 'emoji' | 'none' })}><option value="line">{t("Line icons", $locale)}</option><option value="emoji">{t("Emojis", $locale)}</option><option value="none">{t("No icons", $locale)}</option></select></label>
+    <a id="trackers" href="#trackers"><Settings2 size={20}/><span>{t("My trackers", $locale)}</span><small>{active} {t("active", $locale)}</small><ChevronRight size={18}/></a>
     {#if preferencesLoaded}
-      <label><Leaf size={20}/><span>Show plant logging</span>
+      <label><Leaf size={20}/><span>{t("Show plant logging", $locale)}</span>
         <input type="checkbox" checked={preferences?.showPlantLogging ?? false}
           onchange={(event) => savePreference({ showPlantLogging: event.currentTarget.checked })} />
       </label>
     {/if}
-    <label><Sun size={20}/><span>Theme</span>
-      <select aria-label="Theme" value={appearance.theme} disabled={appearance.status === 'loading' || appearance.status === 'saving'}
+    <label><Sun size={20}/><span>{t("Theme", $locale)}</span>
+      <select aria-label={t("Theme", $locale)} value={appearance.theme} disabled={appearance.status === 'loading' || appearance.status === 'saving'}
         onchange={(event) => void setTheme(event.currentTarget.value as Theme)}>
-        <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+        <option value="system">{t("System", $locale)}</option><option value="light">{t("Light", $locale)}</option><option value="dark">{t("Dark", $locale)}</option>
       </select>
     </label>
-    <label><Palette size={20}/><span>Palette</span>
-      <select aria-label="Colour palette" value={appearance.palette} onchange={(event) => setPalette(event.currentTarget.value === 'botanical' ? 'botanical' : 'teal')}>
-        <option value="teal">Modern Teal</option><option value="botanical">Botanical</option>
+    <label><Palette size={20}/><span>{t("Palette", $locale)}</span>
+      <select aria-label={t("Colour palette", $locale)} value={appearance.palette} onchange={(event) => setPalette(event.currentTarget.value === 'botanical' ? 'botanical' : 'teal')}>
+        <option value="teal">{t("Modern Teal", $locale)}</option><option value="botanical">{t("Botanical", $locale)}</option>
       </select>
     </label>
-    {#if !challenges}<a href={resolve('/challenges')}><Flag size={20}/><span>Challenges</span><ChevronRight size={18}/></a>{/if}
-    <a class="data-link" id="data-management" href="#data-management"><Database size={20}/><span>Data &amp; backups</span><ChevronRight size={18}/></a>
-    <a id="install" href="#install"><Download size={20}/><span>Install &amp; offline</span><ChevronRight size={18}/></a>
-    <a id="about" href="#about"><Info size={20}/><span>About Ruokolo</span><ChevronRight size={18}/></a>
+    <a class="data-link" id="data-management" href="#data-management"><Database size={20}/><span>{t("Data & backups", $locale)}</span><ChevronRight size={18}/></a>
+    <a id="install" href="#install"><Download size={20}/><span>{t("Install & offline", $locale)}</span><ChevronRight size={18}/></a>
+    <a id="about" href="#about"><Info size={20}/><span>{t("About Ruokolo", $locale)}</span><ChevronRight size={18}/></a>
   </div>
-  {#if appearance.status === 'error'}<p role="status">Browser storage could not be accessed for your theme preference.</p>{/if}
+  {#if appearance.status === 'error'}<p role="status">{t("Browser storage could not be accessed for your theme preference.", $locale)}</p>{/if}
 {/if}
-{#if error}<p role="alert">{error}</p>{/if}
+{#if error}<p role="alert">{t(error, $locale)}</p>{/if}

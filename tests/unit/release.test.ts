@@ -148,7 +148,7 @@ it('does not defer schedule corrections or create revisions for equivalent edito
 
 it('offers travel without rewriting an older journal and restores travel answers and saved patterns', async () => {
   const travel = (await readConfiguration()).trackers.filter(row => row.groupId === 'travel');
-  expect(travel).toHaveLength(7);
+  expect(travel).toHaveLength(8);
   expect((await collectBackup()).data).toEqual(baseline.data);
   const tracker = travel[0];
   await db.trackers.put({ ...tracker, enabled: true });

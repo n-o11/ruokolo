@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
   import type { ObservationState } from '$lib/domain/trackers';
-  import { Check } from './icons';
+  import { Check, X } from './icons';
 
   let { name, state, answer, describedBy }: {
     name: string;
@@ -12,10 +13,10 @@
 
 <div class="answer-pair">
   {#each ['positive', 'negative'] as value}
-    {@const label = value === 'positive' ? 'Yes' : 'No'}
+    {@const label = value === 'positive' ? t("Yes", $locale) : t("No", $locale)}
     <button type="button" aria-label={label + ': ' + name} aria-pressed={state === value}
       aria-describedby={describedBy} onclick={() => answer(value === 'positive' ? 'positive' : 'negative')}>
-      {#if state === value}<Check size={15} strokeWidth={2.5} />{/if}{label}
+      {#if value === 'positive'}<Check size={18} strokeWidth={state === value ? 3 : 1.5} />{:else}<X size={18} strokeWidth={state === value ? 3 : 1.5} />{/if}<span class="sr-only">{t(label, $locale)}</span>
     </button>
   {/each}
 </div>

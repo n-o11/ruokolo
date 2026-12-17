@@ -1,4 +1,7 @@
 <script lang="ts">
+  import TrackerGlyph from '$lib/ui/TrackerGlyph.svelte';
+  import { locale, translate as t } from '$lib/i18n';
+  import { displayName } from '$lib/presentation';
   import type { History } from '$lib/domain/analytics';
   import type { LocalDate } from '$lib/domain/local-date';
   import type { TrackerDefinition } from '$lib/domain/trackers';
@@ -15,20 +18,20 @@
 <div class="period-comparison">
   {#each [range, previous] as period, index}
     <section>
-      <h2>{index ? 'Previous period' : 'Selected period'}</h2>
+      <h2>{index ? t("Previous period", $locale) : t("Selected period", $locale)}</h2>
       <p class="journal-key">{formatRange(period)}</p>
       {#each trackers as tracker (tracker.id)}
         {@const Icon = trackerIcon(tracker)}
         {@const summary = insightSummary(history, tracker, period, today)}
         {@const stats = summary.stats}
         {@const answers = tracker.kind === 'presence' ? periodAnswers(history, tracker, period, today) : undefined}
-        <article aria-label={tracker.name}>
+        <article aria-label={displayName(tracker, $locale)}>
           <div class="section-heading">
-            <h3><Icon size={17} /> {tracker.name}</h3>
+            <h3><TrackerGlyph {tracker} size={17} /> {displayName(tracker, $locale)}</h3>
             {#if answers}
-              <strong>{answers.counts.positive} Yes · {answers.counts.negative} No</strong>
+              <strong>{answers.counts.positive} {t("Yes ·", $locale)} {answers.counts.negative} {t("No", $locale)}</strong>
             {:else}
-              <strong>{summary.headline}</strong>
+              <strong>{t(summary.headline, $locale)}</strong>
             {/if}
           </div>
           {#if answers}
@@ -38,9 +41,9 @@
                 <span data-state={answers.recent.get(date) ?? 'missing'}></span>
               {/each}
             </div>
-            <small>{counts.unknown} unknown · {counts.missing} unrecorded{counts.conflict ? ' · ' + counts.conflict + ' conflicting' : ''}{stats.days > 30 ? ' · Last 30 days shown' : ''}</small>
+            <small>{counts.unknown} {t("unknown ·", $locale)} {counts.missing} {t("unrecorded", $locale)}{counts.conflict ? ' · ' + counts.conflict + t(" conflicting", $locale) : ''}{stats.days > 30 ? t(" · Last 30 days shown", $locale) : ''}</small>
           {:else}
-            <small>{summary.caption}{summary.series ? ' · ' + summary.series.samples + ' values' : ''} · {stats.observed} of {stats.days} {tracker.id === 'lifestyle:water-intake' ? 'days with intake records' : 'days recorded'}</small>
+            <small>{t(summary.caption, $locale)}{summary.series ? ' · ' + summary.series.samples + t(" values", $locale) : ''} · {stats.observed} {t("of", $locale)} {stats.days} {tracker.id === 'lifestyle:water-intake' ? t("days with intake records", $locale) : t("days recorded", $locale)}</small>
           {/if}
         </article>
       {/each}
@@ -48,6 +51,6 @@
   {/each}
 </div>
 {#if trackers.some(tracker => tracker.kind === 'presence')}
-  <div class="day-key"><span>● Yes</span><span>━ No</span><span>· Unrecorded</span><span>? Unknown</span><span>± Conflict</span></div>
+  <div class="day-key"><span>{t("● Yes", $locale)}</span><span>{t("━ No", $locale)}</span><span>{t("· Unrecorded", $locale)}</span><span>{t("? Unknown", $locale)}</span><span>{t("± Conflict", $locale)}</span></div>
 {/if}
-<p class="pattern-caution">You may have logged more on some days. Other changes or chance can explain differences. These records cannot prove cause.</p>
+<p class="pattern-caution">{t("You may have logged more on some days. Other changes or chance can explain differences. These records cannot prove cause.", $locale)}</p>

@@ -1,4 +1,5 @@
 import type { LocalDate } from '../domain/local-date';
+import { isPhysicalSymptom } from '../domain/acceptance-catalogue';
 import type { LogEntry, Observation } from '../domain/trackers';
 import { assessAbstinence, isFoodTracker } from '../domain/daily';
 import { db } from './database';
@@ -129,7 +130,7 @@ export async function confirmNoSymptoms(date: LocalDate): Promise<Undo | undefin
       .map((record) => record.trackerId));
     const previous = new Map(observations.map((record) => [record.trackerId, record]));
     const targets = trackers.filter((tracker) => tracker.enabled && !tracker.archived &&
-      tracker.kind === 'presence' && (tracker.groupId === 'symptoms' || tracker.id.startsWith('symptoms:')) &&
+      tracker.kind === 'presence' && isPhysicalSymptom(tracker) &&
       !reported.has(tracker.id) && !previous.has(tracker.id) && !events.some(event => event.trackerId === tracker.id));
     if (!targets.length) return undefined;
     await db.dailyObservations.bulkPut(targets.map(({ id }) => ({
@@ -143,4 +144,17 @@ export async function confirmNoSymptoms(date: LocalDate): Promise<Undo | undefin
       return true;
     });
   });
+}
+
+// Capture the whole selected-date group so removal and Undo also cover legacy events.
+export async function removeGroupedEntry(parent:string,date:LocalDate):Promise<Undo> {
+ const {selectionIds}=await import('../domain/grouped-input');const ids=new Set([parent,...selectionIds(parent)]);
+ return db.transaction('rw',db.dailyObservations,db.logEntries,async()=>{
+ const daily=(await db.dailyObservations.where('date').equals(date).toArray()).filter(r=>ids.has(r.trackerId));
+ const events=(await db.logEntries.where('date').equals(date).toArray()).filter(r=>ids.has(r.trackerId));
+ await db.dailyObservations.bulkDelete(daily.map(r=>[r.trackerId,date]));await db.logEntries.bulkDelete(events.map(r=>r.id));
+ return ()=>db.transaction('rw',db.dailyObservations,db.logEntries,async()=>{
+ if((await db.dailyObservations.where('date').equals(date).toArray()).some(r=>ids.has(r.trackerId))||(await db.logEntries.where('date').equals(date).toArray()).some(r=>ids.has(r.trackerId)))return false;
+ await db.dailyObservations.bulkPut(daily);await db.logEntries.bulkPut(events);return true;});
+ });
 }

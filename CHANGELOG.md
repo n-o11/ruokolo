@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.3 — Public beta
+
+- Add German and English interface languages, bilingual tracker and plant search, and localized dates and numbers.
+- Put symptoms, energy, mood and notes first in the journal. Add direct symptom absence with Undo and distinct Yes/No icons.
+- Add explicit water recording modes and personal water/screen targets whose history retains the original target.
+- Add walking recording modes and editable personal targets, metric/US display units, and configurable week starts without changing earlier records.
+- Extend optional mental wellbeing, connection, social, work, weather and substance observations. Keep daily logging limited to the trackers each person chooses.
+- Improve visible symptom Undo, five-level stress, calendar review, monthly comparisons and the introductory Patterns example.
+- Add public-link sharing and optional sourced activity and sleep explanations in relevant dialogs.
+- Expand the optional food, wellbeing, activity and digital habit catalogues and health-related challenge templates.
+- Add calendar day review with editing and navigation, retain matrix views, and explain multi-day comparisons.
+- Preserve existing journals, backup imports, offline access, themes and licensing. Map legacy energy and stress ratings to matching five-level labels.
+- Unify category order and grouped inputs, clarify calendar symbols, add statistical coverage to Overview, and simplify standard challenge creation.
+- Review English and German wording and tracker-specific sourced explanations. Retire the redundant Regular medication picker entry while retaining its records; place changes in daily routine with social and everyday context.
+
+
 ## 0.9.2
 
 - Clarify Ruokolo’s lifestyle and health journal identity with the tagline “Understand how your lifestyle affects your health.”

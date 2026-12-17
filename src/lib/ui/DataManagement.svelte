@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
   import { onMount } from 'svelte';
   import { liveQuery } from 'dexie';
   import { appVersion, collectBackup, eraseJournal, restoreBackup } from '$lib/data/backup';
@@ -10,7 +11,7 @@
 
   const counts = {
     trackers: 'Tracker definitions', dailyObservations: 'Daily observations', logEntries: 'Repeat events',
-    days: 'Days with notes or review records', groups: 'Saved groups', settings: 'Preference records',
+    days: 'Day records', groups: 'Saved groups', settings: 'Preference records',
     challenges: 'Challenges', challengeProgress: 'Manual progress records', plants: 'Custom plants', plantAliases: 'Aliases', patterns: 'Saved patterns'
   } as const;
 
@@ -134,78 +135,78 @@
   function requestPersistence() {
     void run(async () => {
       persistent = await navigator.storage.persist();
-      status = persistent ? 'The browser marked this site’s storage as persistent.' : 'The browser did not grant persistent storage.';
+      status = persistent ? t("The browser marked this site’s storage as persistent.", $locale) : t("The browser did not grant persistent storage.", $locale);
     }, 'The browser could not check storage persistence.');
   }
 </script>
 
 <section class="settings-section data-section" id="data-management">
-  <h2>Data management</h2>
+  <h2>{t("Data management", $locale)}</h2>
   <div class="data-grid">
     <section class="data-panel">
-      <h3>Backup and restore</h3>
-      <p>JSON and CSV exports are readable files and may contain sensitive health information. Store them securely. A JSON backup includes the full journal, settings and saved patterns.</p>
+      <h3>{t("Backup and restore", $locale)}</h3>
+      <p>{t("JSON and CSV exports are readable files and may contain sensitive health information. Store them securely. A JSON backup includes the full journal, settings and saved patterns.", $locale)}</p>
       <div class="actions">
-        <button type="button" class="primary" disabled={busy} onclick={backup}>Download JSON backup</button>
-        <label class="button file-control"><span>Choose backup file</span><input aria-label="Choose backup file" type="file"
+        <button type="button" class="primary" disabled={busy} onclick={backup}>{t("Download JSON backup", $locale)}</button>
+        <label class="button file-control"><span>{t("Choose backup file", $locale)}</span><input aria-label={t("Choose backup file", $locale)} type="file"
           accept=".json,application/json" disabled={busy} onchange={previewFile} /></label>
       </div>
-      <p>Last backup prepared: {preferences?.lastBackupAt ? new Date(preferences.lastBackupAt).toLocaleString() : 'None yet'}</p>
-      <label class="journal-field">Local backup reminder
+      <p>{t("Last backup prepared:", $locale)} {preferences?.lastBackupAt ? new Date(preferences.lastBackupAt).toLocaleString($locale) : t("None yet", $locale)}</p>
+      <label class="journal-field">{t("Local backup reminder", $locale)}
         <select disabled={busy || !installedPreferences} value={String(preferences?.backupReminderDays ?? 0)}
           onchange={(event) => reminder(event.currentTarget.value)}>
-          <option value="0">Off</option><option value="7">Every 7 days</option><option value="30">Every 30 days</option><option value="90">Every 90 days</option>
+          <option value="0">{t("Off", $locale)}</option><option value="7">{t("Every 7 days", $locale)}</option><option value="30">{t("Every 30 days", $locale)}</option><option value="90">{t("Every 90 days", $locale)}</option>
         </select>
       </label>
     </section>
     <section class="data-panel">
-      <h3>CSV exports</h3>
-      <p>Download individual tables for analysis. Use JSON for a full backup and restore.</p>
-      <label class="journal-field">Export records
+      <h3>{t("CSV exports", $locale)}</h3>
+      <p>{t("Download individual tables for analysis. Use JSON for a full backup and restore.", $locale)}</p>
+      <label class="journal-field">{t("Export records", $locale)}
         <select bind:value={exportKind}>
-          {#each Object.entries(csvExports) as [value, label]}<option value={value}>{label}</option>{/each}
+          {#each Object.entries(csvExports) as [value, label]}<option value={value}>{t(label, $locale)}</option>{/each}
         </select>
       </label>
-      <button type="button" disabled={busy} onclick={csv}>Download CSV</button>
+      <button type="button" disabled={busy} onclick={csv}>{t("Download CSV", $locale)}</button>
     </section>
     <section class="data-panel">
-      <h3>Storage and privacy</h3>
-      <p>Ruokolo stores your journal and saved patterns on this browser profile and site address. Pattern calculations run on this device. A different origin, including a move from localhost to a published site, requires backup and restore.</p>
-      <p>IndexedDB storage has no application-level encryption. Scripts and apps on the same origin may access it even when their URL paths differ.</p>
-      <p>Browser-data deletion, storage eviction or device loss can remove the journal. Keep a backup. Deleting the journal leaves downloaded files in place. The hosting provider may receive technical access information when serving the app.</p>
-      <p>Storage persistence: {persistent === undefined ? 'Unavailable or not checked yet' : persistent ? 'Granted' : 'Not granted'}</p>
+      <h3>{t("Storage and privacy", $locale)}</h3>
+      <p>{t("Your journal and saved patterns stay in this browser profile at this site address. Calculations run on your device. To move to another browser or site address, download a backup and restore it there.", $locale)}</p>
+      <p>{t("Ruokolo does not encrypt the journal stored in your browser. Other apps served from the same web address (domain and port) may be able to access it.", $locale)}</p>
+      <p>{t("Clearing browser data, automatic browser cleanup or losing your device can remove your journal. Keep a backup. Deleting the journal does not delete downloaded files. The hosting provider may receive technical connection information when loading the app.", $locale)}</p>
+      <p>{t("Storage persistence:", $locale)} {persistent === undefined ? t("Unavailable or not checked yet", $locale) : persistent ? t("Granted", $locale) : t("Not granted", $locale)}</p>
       {#if canPersist && !persistent}
-        <button type="button" disabled={busy} onclick={requestPersistence}>Request persistent storage</button>
+        <button type="button" disabled={busy} onclick={requestPersistence}>{t("Request persistent storage", $locale)}</button>
       {/if}
     </section>
     <section class="data-panel">
-      <h3>Delete local data</h3>
-      <p>Clear this journal’s observations, settings, plants and challenges. The default tracker catalogue will be restored.</p>
-      <button type="button" disabled={busy} onclick={() => { panel = 'delete'; confirmation = ''; error = ''; }}>Delete local data</button>
+      <h3>{t("Delete local data", $locale)}</h3>
+      <p>{t("Clear this journal’s observations, settings, plants and challenges. The default tracker catalogue will be restored.", $locale)}</p>
+      <button type="button" disabled={busy} onclick={() => { panel = 'delete'; confirmation = ''; error = ''; }}>{t("Delete local data", $locale)}</button>
     </section>
   </div>
-  {#if status}<p role="status">{status}</p>{/if}
-  {#if error && !panel}<p role="alert">{error}</p>{/if}
+  {#if status}<p role="status">{t(status, $locale)}</p>{/if}
+  {#if error && !panel}<p role="alert">{t(error, $locale)}</p>{/if}
 </section>
 
 {#if panel}
-  <Sheet title={panel === 'restore' ? 'Restore preview' : 'Delete local journal'} {close} preventClose={busy}>
+  <Sheet title={panel === 'restore' ? t("Restore preview", $locale) : t("Delete local journal", $locale)} {close} preventClose={busy}>
     {#if panel === 'restore' && preview}
-      <p>Backup from {new Date(preview.exportedAt).toLocaleString()} · App version {preview.appVersion}</p>
-      {#if preview.appVersion !== appVersion}<p>This file was exported by a different app version. Its backup format passed validation.</p>{/if}
+      <p>{t("Backup from", $locale)} {new Date(preview.exportedAt).toLocaleString($locale)} {t("· App version", $locale)} {preview.appVersion}</p>
+      {#if preview.appVersion !== appVersion}<p>{t("This file was exported by a different app version. Its backup format passed validation.", $locale)}</p>{/if}
       <dl class="backup-counts">
         {#each Object.entries(counts) as [key, label]}
-          <div><dt>{label}</dt><dd>{preview.data[key as keyof typeof counts].length}</dd></div>
+          <div><dt>{t(label, $locale)}</dt><dd>{preview.data[key as keyof typeof counts].length}</dd></div>
         {/each}
       </dl>
-      <p>Restoring replaces all existing Ruokolo data at this site address. Download a backup first if you need to keep your current journal. Close other Ruokolo tabs before continuing.</p>
-      <label class="journal-field">Type REPLACE to confirm <input autocomplete="off" bind:value={confirmation} /></label>
-      <button type="button" class="primary" disabled={confirmation !== 'REPLACE' || busy} onclick={restore}>Replace journal from backup</button>
+      <p>{t("Restoring replaces all existing Ruokolo data at this site address. Download a backup first if you need to keep your current journal. Close other Ruokolo tabs before continuing.", $locale)}</p>
+      <label class="journal-field">{t("Type REPLACE to confirm", $locale)} <input autocomplete="off" bind:value={confirmation} /></label>
+      <button type="button" class="primary" disabled={confirmation !== 'REPLACE' || busy} onclick={restore}>{t("Replace journal from backup", $locale)}</button>
     {:else}
-      <p>This permanently clears the local journal in this browser profile. Keep a JSON backup if you may want to restore it. Close other Ruokolo tabs before continuing.</p>
-      <label class="journal-field">Type DELETE to confirm <input autocomplete="off" bind:value={confirmation} /></label>
-      <button type="button" class="primary" disabled={confirmation !== 'DELETE' || busy} onclick={erase}>Permanently delete journal</button>
+      <p>{t("This permanently clears the local journal in this browser profile. Keep a JSON backup if you may want to restore it. Close other Ruokolo tabs before continuing.", $locale)}</p>
+      <label class="journal-field">{t("Type DELETE to confirm", $locale)} <input autocomplete="off" bind:value={confirmation} /></label>
+      <button type="button" class="primary" disabled={confirmation !== 'DELETE' || busy} onclick={erase}>{t("Permanently delete journal", $locale)}</button>
     {/if}
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error}<p role="alert">{t(error, $locale)}</p>{/if}
   </Sheet>
 {/if}

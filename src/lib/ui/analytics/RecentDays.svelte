@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
   import { insightSummary, measurementText } from '$lib/domain/insight-presentation';
   import { type History } from '$lib/domain/analytics';
   import { formatDate, type DateRange } from '$lib/domain/periods';
@@ -13,9 +14,9 @@
   let summary = $derived(insightSummary(history, tracker, range, today));
 
   let maximum = $derived(Math.max(0, ...summary.days.map(({ amount }) => amount ?? 0)));
-  let daysLabel = $derived(summary.days.length ? 'Recent days: ' + summary.days.map(({ date, state, amount }) =>
+  let daysLabel = $derived(summary.days.length ? t("Recent days: ", $locale) + summary.days.map(({ date, state, amount }) =>
     formatDate(date) + ' ' + (summary.numeric && summary.series
-      ? amount === undefined ? 'no comparable value' : measurementText(amount, summary.series.unit, summary.series.measure)
+      ? amount === undefined ? t("no comparable value", $locale) : measurementText(amount, summary.series.unit, summary.series.measure)
       : state === 'future' ? 'future' : observationLabels[state])).join(', ') : '');
 </script>
 

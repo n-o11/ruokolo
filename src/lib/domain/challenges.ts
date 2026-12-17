@@ -1,3 +1,5 @@
+import { convertUnit } from './units';
+import { numberLocale } from '../i18n';
 import { plantLogTrackerId } from './plants';
 import { trackerDay, type History } from './analytics';
 import { shiftLocalDate, type LocalDate } from './local-date';
@@ -29,6 +31,7 @@ export interface ChallengeRules {
   source: ChallengeSource;
   target: number;
   everyDay?: boolean;
+  weekStart?: 0 | 5 | 6;
   unit?: string;
   stream?: 'daily' | 'events';
   limitBasis?: 'days' | 'events' | 'quantity';
@@ -68,7 +71,7 @@ export function ongoingDaily({ rules, end }: ChallengePeriod) {
 }
 
 export function completedDays(total: number) {
-  return total + (total === 1 ? ' day completed' : ' days completed');
+  return total + (numberLocale() === 'de' ? (total === 1 ? ' Tag abgeschlossen' : ' Tage abgeschlossen') : total === 1 ? ' day completed' : ' days completed');
 }
 
 export function scheduleLabel(period: ChallengePeriod) {
@@ -89,8 +92,8 @@ export function completionState(rules: ChallengeRules) {
   return rules.kind === 'abstinence' && rules.source.kind === 'tracker' ? 'negative' : 'positive';
 }
 
-export function naturalPeriod(recurrence: Exclude<Recurrence, 'once'>, date: LocalDate) {
-  if (recurrence === 'week') return weekAt(date);
+export function naturalPeriod(recurrence: Exclude<Recurrence, 'once'>, date: LocalDate, weekStart: 0 | 5 | 6 = 0) {
+  if (recurrence === 'week') return weekAt(date, 0, weekStart);
   if (recurrence === 'month') return monthAt(date);
   return yearAt(Number(date.slice(0, 4)));
 }
@@ -108,7 +111,7 @@ export function* challengePeriods(revisions: ChallengeRevision[], today: LocalDa
       continue;
     }
     for (let first = start; !end || first <= end;) {
-      const natural = naturalPeriod(rules.recurrence, first).end;
+      const natural = naturalPeriod(rules.recurrence, first, rules.weekStart).end;
       const last = end && end < natural ? end : natural;
       yield { start: first, end: last, rules };
       if (last >= today || last === end || last === '9999-12-31') break;
@@ -119,7 +122,7 @@ export function* challengePeriods(revisions: ChallengeRevision[], today: LocalDa
 
 export function sameRules(a: ChallengeRules, b: ChallengeRules) {
   return a.start === b.start && a.end === b.end && a.recurrence === b.recurrence &&
-    a.kind === b.kind && a.target === b.target && Boolean(a.everyDay) === Boolean(b.everyDay) &&
+    (a.weekStart ?? 0) === (b.weekStart ?? 0) && a.kind === b.kind && a.target === b.target && Boolean(a.everyDay) === Boolean(b.everyDay) &&
     a.unit === b.unit && (a.stream ?? 'daily') === (b.stream ?? 'daily') &&
     (a.limitBasis ?? 'days') === (b.limitBasis ?? 'days') &&
     a.source.kind === b.source.kind && (!('trackerId' in a.source) ||
@@ -184,11 +187,8 @@ const units: Record<string, [string, number]> = {
 };
 
 export function convertChallengeValue(amount: number, from: string, to: string) {
-  if (!Number.isFinite(amount) || amount < 0) return undefined;
-  const a = from.trim().toLowerCase(), b = to.trim().toLowerCase();
-  if (a === b) return amount;
-  const source = units[a], target = units[b];
-  return source && target && source[0] === target[0] ? amount * source[1] / target[1] : undefined;
+  if (!Number.isFinite(amount)) return undefined;
+  return convertUnit(amount, from, to);
 }
 
 export function linkedDayState(rules: ChallengeRules, history: History, date: LocalDate, today: LocalDate,

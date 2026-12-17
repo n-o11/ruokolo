@@ -1,3 +1,4 @@
+import { bilingual } from '../i18n';
 import type { History } from './analytics';
 import type { DateRange } from './periods';
 import type { LocalDate } from './local-date';
@@ -187,6 +188,15 @@ function plural(label: string) {
 }
 
 export function searchPlants(plants: Plant[], mappings: PlantAlias[], query: string) {
+  const germanTerms: Record<string, string[]> = {
+    'plant:oats': ['Haferflocken', 'Hafermilch', 'Haferdrink'],
+    'plant:soy': ['Sojabohnen', 'Sojamilch', 'Sojadrink'],
+    'plant:almond': ['Mandelmilch', 'Mandeldrink'],
+    'plant:rice': ['Reismilch', 'Reisdrink'],
+    'plant:coconut': ['Kokosmilch'],
+    'plant:cocoa': ['Kakaopulver'],
+    'plant:tea': ['Grüner Tee', 'Schwarzer Tee', 'Weißer Tee']
+  };
   const normalized = lookupKey(query);
   const chocolate = /^(?:(\d+(?:\.\d+)?)\s*% )?dark chocolate(?: (\d+(?:\.\d+)?)\s*%)?$/.exec(normalized);
   const percentage = Number(chocolate?.[1] ?? chocolate?.[2] ?? 70);
@@ -195,7 +205,8 @@ export function searchPlants(plants: Plant[], mappings: PlantAlias[], query: str
   if (!key) return [];
   const hits = plants.flatMap(plant => {
     const personal = mappings.filter(row => row.plantId === plant.id).map(row => row.label);
-    const labels = [...personal, plant.name, ...plant.aliases];
+    const labels = [...personal, plant.name, bilingual(plant.name).slice(plant.name.length).trim(), ...plant.aliases,
+      ...(Object.hasOwn(germanTerms, plant.id) ? germanTerms[plant.id] : [])].filter(Boolean);
     const matches = labels.map((label, index) => {
       const term = lookupKey(label);
       const exact = term === key || plural(term) === key || term === plural(key);
@@ -217,7 +228,9 @@ const bases: Record<string, string[]> = {
 };
 
 export function productChoices(text: string) {
-  const term = lookupKey(text).replace(/^(plant based milk|milk alternative|milk blend)$/, 'plant milk');
+  const german: Record<string, string> = { nudeln: 'pasta', griess: 'semolina', pflanzenmilch: 'plant milk', pflanzendrink: 'plant milk' };
+  const key = lookupKey(text).replace(/ß/g, 'ss');
+  const term = (Object.hasOwn(german, key) ? german[key] : key).replace(/^(plant based milk|milk alternative|milk blend)$/, 'plant milk');
   return Object.hasOwn(bases, term) ? bases[term].map(id => 'plant:' + id) : undefined;
 }
 

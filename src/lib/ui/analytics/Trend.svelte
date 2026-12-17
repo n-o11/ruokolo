@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
+  import { displayName } from '$lib/presentation';
   import { buckets, formatDate, formatRange, type DateRange } from '$lib/domain/periods';
   import { displayNumber, summarizeTracker, type History } from '$lib/domain/analytics';
   import type { LocalDate } from '$lib/domain/local-date';
@@ -33,38 +35,38 @@
   }));
   let plotted = $derived(graph.slice(-16));
   let scale = $derived(Math.max(1, ...plotted.map(({ value }) => Math.abs(value ?? 0))));
-  let metricName = $derived(selectedMetric === 'positive' ? (tracker?.kind === 'presence' ? 'Yes days' : 'Days with values') : selectedMetric === 'events' ? 'Recorded events' :
-    'Average ' + (measurements.find((value) => key(value) === selectedMetric)?.unit || 'value'));
+  let metricName = $derived(selectedMetric === 'positive' ? (tracker?.kind === 'presence' ? t("Yes days", $locale) : t("Days with values", $locale)) : selectedMetric === 'events' ? t("Recorded events", $locale) :
+    t("Average ", $locale) + (measurements.find((value) => key(value) === selectedMetric)?.unit || 'value'));
 </script>
 
 {#if tracker}
   <section class="journal-panel">
-    <h2>Trends</h2>
+    <h2>{t("Trends", $locale)}</h2>
     <div class="journal-fields">
-      <label class="journal-field">Trend tracker
+      <label class="journal-field">{t("Trend tracker", $locale)}
         <select value={tracker.id} onchange={(event) => { trackerId = event.currentTarget.value; metric = 'positive'; }}>
-          {#each trackers as option (option.id)}<option value={option.id}>{option.name}</option>{/each}
+          {#each trackers as option (option.id)}<option value={option.id}>{displayName(option, $locale)}</option>{/each}
         </select>
       </label>
-      <label class="journal-field">Interval
-        <select bind:value={grain}><option value="week">Weekly</option><option value="month">Monthly</option></select>
+      <label class="journal-field">{t("Interval", $locale)}
+        <select bind:value={grain}><option value="week">{t("Weekly", $locale)}</option><option value="month">{t("Monthly", $locale)}</option></select>
       </label>
-      <label class="journal-field">Measure
+      <label class="journal-field">{t("Measure", $locale)}
         <select value={selectedMetric} onchange={(event) => { metric = event.currentTarget.value; }}>
-          <option value="positive">{tracker.kind === 'presence' ? 'Yes days' : 'Days with values'}</option><option value="events">Recorded events</option>
+          <option value="positive">{tracker.kind === 'presence' ? t("Yes days", $locale) : t("Days with values", $locale)}</option><option value="events">{t("Recorded events", $locale)}</option>
           {#each measurements as value (key(value))}
-            <option value={key(value)}>Average {value.measure} · {value.unit || 'unit unspecified'} · {value.source}</option>
+            <option value={key(value)}>{t("Average", $locale)} {t(value.measure, $locale)} · {value.unit || t("unit unspecified", $locale)} · {t(value.source, $locale)}</option>
           {/each}
         </select>
       </label>
     </div>
     <figure class="trend-figure">
-      <figcaption>{tracker.name} · {metricName}{graph.length > plotted.length ? ' · Last ' + plotted.length + ' intervals shown' : ''}</figcaption>
+      <figcaption>{displayName(tracker, $locale)} · {t(metricName, $locale)}{graph.length > plotted.length ? t(" · Last ", $locale) + plotted.length + t(" intervals shown", $locale) : ''}</figcaption>
       <div class="trend-scale" aria-hidden="true"><span>{displayNumber(scale)}</span><span>0</span></div>
       <div class="trend-chart" aria-hidden="true" style:--tracker-colour={tracker.color}>
         {#each plotted as point (point.start)}
           <div class="trend-column">
-            <span>{point.value === undefined ? 'No data' : displayNumber(point.value)}</span>
+            <span>{point.value === undefined ? t("No data", $locale) : displayNumber(point.value)}</span>
             <div class="trend-track" class:missing={point.value === undefined}>
               <div class="trend-bar" class:empty={point.value === undefined}
                 style:--height={(point.value === undefined ? 0 : Math.max(3, Math.abs(point.value) / scale * 100)) + '%'}
@@ -76,14 +78,14 @@
       </div>
     </figure>
     <details class="journal-picker">
-      <summary>Trend data table</summary>
+      <summary>{t("Trend data table", $locale)}</summary>
       <table class="trend-table">
-        <caption>{tracker.name} · {metricName}</caption>
-        <thead><tr><th scope="col">Interval</th><th scope="col">Value</th><th scope="col">Days recorded</th>
-          {#if numeric}<th scope="col">Samples</th>{/if}</tr></thead>
+        <caption>{displayName(tracker, $locale)} · {t(metricName, $locale)}</caption>
+        <thead><tr><th scope="col">{t("Interval", $locale)}</th><th scope="col">{t("Value", $locale)}</th><th scope="col">{t("Days recorded", $locale)}</th>
+          {#if numeric}<th scope="col">{t("Samples", $locale)}</th>{/if}</tr></thead>
         <tbody>
           {#each graph as point (point.start)}
-            <tr><th scope="row">{formatRange(point)}</th><td>{point.value === undefined ? 'No data' : displayNumber(point.value)}</td>
+            <tr><th scope="row">{formatRange(point)}</th><td>{point.value === undefined ? t("No data", $locale) : displayNumber(point.value)}</td>
               <td>{point.observed}/{point.days}</td>{#if numeric}<td>{point.samples ?? 0}</td>{/if}</tr>
           {/each}
         </tbody>

@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
   import { untrack } from 'svelte';
   import { liveQuery } from 'dexie';
   import { db } from '$lib/data/database';
   import { logPlants } from '$lib/data/plants';
   import { plantLogTrackerId } from '$lib/domain/plants';
+  import { formatDate } from '$lib/domain/periods';
   import { parseLocalDate, type LocalDate } from '$lib/domain/local-date';
   import type { LogEntry } from '$lib/domain/trackers';
   import type { Undo } from '$lib/data/logging';
@@ -38,7 +40,7 @@
       const reverse = await logPlants(day, ids, entry?.id, product);
       if (entry) { close(); return; }
       if (reverse) undo = reverse;
-      message = reverse ? 'Added to ' + day : 'Already logged on ' + day;
+      message = reverse ? t("Added to ", $locale) + formatDate(day) : t("Already logged on ", $locale) + formatDate(day);
     } finally { saving = false; }
   }
 
@@ -46,7 +48,7 @@
     if (!undo || saving) return;
     saving = true;
     try {
-      message = await undo() ? 'Addition undone.' : 'The record has changed.';
+      message = await undo() ? t("Addition undone.", $locale) : t("The record has changed.", $locale);
       undo = undefined;
     } catch { message = 'Could not undo. Try again.'; }
     finally { saving = false; }
@@ -57,12 +59,12 @@
   <PlantPicker bind:selected={plantIds} />
   <div class="actions">
     <button type="button" class="primary" disabled={!plantIds.length || saving}
-      onclick={() => add(plantIds).catch(error => { message = error.message; })}>Save plants</button>
-    <button type="button" disabled={saving} onclick={close}>Cancel</button>
+      onclick={() => add(plantIds).catch(error => { message = error.message; })}>{t("Save plants", $locale)}</button>
+    <button type="button" disabled={saving} onclick={close}>{t("Cancel", $locale)}</button>
   </div>
 {:else}
   <div class="actions plant-date">
-    <input aria-label="Entry date" type="date" min="0001-01-01" max={today} value={date} disabled={saving}
+    <input aria-label={t("Entry date", $locale)} type="date" min="0001-01-01" max={today} value={date} disabled={saving}
       onchange={({ currentTarget }) => {
         if (currentTarget.value && currentTarget.validity.valid) {
           date = currentTarget.value;
@@ -73,11 +75,11 @@
   </div>
 {/if}
 {#if message}
-  <div class="actions"><span role="status">{message}</span>
-    {#if undo}<button type="button" class="text-button" onclick={reverse} disabled={saving}>Undo</button>{/if}
+  <div class="actions"><span role="status">{t(message, $locale)}</span>
+    {#if undo}<button type="button" class="text-button" onclick={reverse} disabled={saving}>{t("Undo", $locale)}</button>{/if}
   </div>
 {/if}
 {#if !entry}
   {#key date}<PlantPicker selected={logged} log={add} />{/key}
-  <p class="journal-key">Tap a food to log it immediately.</p>
+  <p class="journal-key">{t("Tap a food to log it immediately.", $locale)}</p>
 {/if}

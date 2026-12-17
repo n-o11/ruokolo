@@ -14,23 +14,23 @@ async function capture(page: Page, name: string) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     if (scrollTop) window.scrollTo(0, 0);
   }, name !== '07-settings');
-  await page.screenshot({ path: 'test-results/first-experience/' + name + '.png', animations: 'disabled' });
+  if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: 'test-results/first-experience/' + name + '.png', animations: 'disabled' });
 }
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: 'light' });
 
 for (const profile of [
-  { id: 'A', interests: ['Food'], count: 4 },
-  { id: 'B', interests: ['Food', 'Wellbeing'], count: 6 },
-  { id: 'C', interests: ['Food', 'Wellbeing', 'Sleep & energy', 'Movement', 'Plant diversity'], count: 8 }
+  { id: 'A', interests: ['Food & Drinks'], count: 7 },
+  { id: 'B', interests: ['Food & Drinks', 'Sleep & Rest'], count: 8 },
+  { id: 'C', interests: ['Food & Drinks', 'Sleep & Rest', 'Physical Activity', 'Travel', 'Digital Habits'], count: 11 }
 ]) {
   test('starts profile ' + profile.id + ' from one screen and expands through Today', async ({ page }) => {
     await page.goto('./');
-    const heading = page.getByRole('heading', { name: 'What matters to you?' });
+    const heading = page.getByRole('heading', { name: 'Welcome to Ruokolo' });
     await expect(heading).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Interests' }).getByRole('button')).toHaveCount(5);
-    await expect(page.getByRole('button', { name: 'Get started' })).toBeInViewport();
-    await expect(primary(page).getByRole('link')).toHaveText(['Today', 'Calendar', 'Insights', 'Settings']);
+    await expect(page.getByRole('group', { name: 'Interests' }).getByRole('button')).toHaveCount(11);
+    await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
+    await expect(primary(page).getByRole('link')).toHaveText(['Today', 'Calendar', 'Insights', 'Challenges', 'Settings']);
     if (profile.id === 'A') await capture(page, '01-first-launch');
     for (const name of profile.interests) {
       await interest(page, name).click();
@@ -40,8 +40,8 @@ for (const profile of [
     await page.getByRole('button', { name: 'Get started' }).click();
     await expect(heading).toHaveCount(0);
     await expect(tiles(page)).toHaveCount(profile.count);
-    await expect(page.getByRole('article', { name: 'Regular medication' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add plants', exact: true })).toHaveCount(profile.id === 'C' ? 1 : 0);
+    await expect(page.getByRole('article', { name: 'Other medication' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add plants', exact: true })).toHaveCount(0);
     const fruit = page.getByRole('article', { name: 'Fruit', exact: true });
     await expect(fruit).toHaveAttribute('data-observation', 'missing');
     await fruit.getByRole('button', { name: 'Yes: Fruit' }).click();
@@ -65,15 +65,16 @@ for (const profile of [
     await expect(tiles(page)).toHaveCount(profile.count + 1);
     if (profile.id === 'B') {
       await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Patterns' })).toBeVisible();
     }
     if (profile.id !== 'C') return;
     await addTracker(page);
-    await picker.getByLabel('Category').selectOption({ label: 'Food & drinks' });
+    await picker.getByLabel('Category').selectOption({ label: 'Food & Drinks' });
     await expect(picker.getByRole('button', { name: 'Add Eggs' })).toBeVisible();
-    await expect(picker.getByRole('button', { name: 'Add Regular medication' })).toHaveCount(0);
+    await expect(picker.getByRole('button', { name: 'Add Other medication' })).toHaveCount(0);
     await picker.getByRole('button', { name: 'Full catalogue' }).click();
-    await expect(picker.getByRole('button', { name: 'Add Regular medication' })).toBeVisible();
+    await expect(picker.getByRole('button', { name: 'Add Other medication' })).toBeVisible();
     await picker.getByRole('button', { name: 'Create custom tracker' }).click();
     await picker.getByRole('textbox', { name: 'Name', exact: true }).fill('Synthetic reading');
     await picker.getByRole('button', { name: 'Save tracker' }).click();
@@ -99,7 +100,7 @@ for (const profile of [
     await expect(workout).toContainText('Daily exercise');
     await expect(workout.getByRole('button', { name: 'No: Workout' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Daily exercise', exact: true })).toHaveCount(0);
-    await expect(tiles(page)).toHaveCount(10);
+    await expect(tiles(page)).toHaveCount(13);
     await expect(fruit).toHaveAttribute('data-observation', 'positive');
     await expect(primary(page).getByRole('link', { name: 'Challenges' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Synthetic reading' })).toBeVisible();
@@ -115,6 +116,7 @@ for (const profile of [
     await nav(page, 'Calendar');
     await capture(page, '08-calendar');
     await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(page.getByRole('article', { name: 'Fruit', exact: true })).toBeVisible();
     await capture(page, '09-insights');
     await page.getByRole('button', { name: 'Patterns' }).click();
@@ -135,17 +137,18 @@ for (const profile of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1365);
     await capture(page, '14-desktop-today');
     await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
     await expect(page.getByRole('article', { name: 'Fruit', exact: true })).toBeVisible();
     await capture(page, '15-desktop-insights');
   });
 }
 
-test('skips with four trackers and can activate plant diversity from Settings', async ({ page }) => {
+test('starts with selected sleep tracker and can activate plant diversity from Settings', async ({ page }) => {
   await page.goto('./');
-  await interest(page, 'Sleep & energy').click();
-  await page.getByRole('button', { name: 'Skip setup' }).click();
-  await expect(tiles(page)).toHaveCount(4);
-  await expect(page.getByRole('article', { name: 'Sleep duration' })).toHaveCount(0);
+  await interest(page, 'Sleep & Rest').click();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(tiles(page)).toHaveCount(5);
+  await expect(page.getByRole('article', { name: 'Sleep duration' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add plants' })).toHaveCount(0);
   await nav(page, 'Settings');
   await page.getByRole('checkbox', { name: /Show plant logging/ }).check();
@@ -158,7 +161,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test('Modern Teal meets contrast targets in system ' + scheme, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await page.goto('./');
-    await interest(page, 'Food').click();
+    await interest(page, 'Food & Drinks').click();
     const contrast = await page.evaluate(() => {
       const probe = document.createElement('span');
       document.body.append(probe);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, translate as t } from '$lib/i18n';
   import { onMount } from 'svelte';
   import { liveQuery } from 'dexie';
   import { readPlants } from '$lib/data/plants';
@@ -20,8 +21,8 @@
 
 {#if entries.length}
   <section class="journal-panel">
-    <h2>Plant diversity</h2>
-    <p>{entries.length} {entries.length === 1 ? 'distinct source' : 'distinct sources'} in this period.</p>
+    <h2>{t("Plant diversity", $locale)}</h2>
+    <p>{entries.length} {entries.length === 1 ? t("distinct source", $locale) : t("distinct sources", $locale)} {t("in this period.", $locale)}</p>
     <ul class="plain-list plant-selection">
       {#each plantCategories as category}
         {@const count = entries.filter(({ plant }) => plant.category === category).length}

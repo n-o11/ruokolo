@@ -39,7 +39,7 @@ export function validCriterion(tracker: TrackerDefinition, criterion: Criterion)
     case 'presence': return true;
     case 'levels': return criterion.levels.length > 0 &&
       criterion.levels.every((level) => Number.isInteger(level) && level > 0 && level <= ratingLabels(tracker).length);
-    case 'threshold': return Number.isFinite(criterion.value) && criterion.value >= 0 && Boolean(criterion.unit.trim());
+    case 'threshold': return Number.isFinite(criterion.value) && (criterion.value >= 0 || ['°c','°f'].includes(criterion.unit.toLowerCase())) && Boolean(criterion.unit.trim());
   }
 }
 

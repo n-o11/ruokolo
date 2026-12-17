@@ -105,13 +105,14 @@ it('confirms absence only for eligible symptoms and restores prior states on und
   expect(await db.getDailyObservation(cough, date)).toMatchObject({ state: 'unknown', note: 'Synthetic note' });
 });
 
-it('persists group ordering and merges preference changes', async () => {
+it('keeps the approved built-in group order and merges preference changes', async () => {
   await db.updatePreferences({ theme: 'dark' });
   await db.updatePreferences({ onboardingComplete: true });
+  const originalIndex=(await readConfiguration()).groups.findIndex(g=>g.id==='meals');
   await moveGroup('meals', -1);
   db.close();
   await db.open();
-  expect((await readConfiguration()).groups[0].id).toBe('meals');
+  expect((await readConfiguration()).groups[originalIndex].id).toBe('meals');
   expect(await db.settings.get('preferences')).toMatchObject({ theme: 'dark', onboardingComplete: true });
 });
 

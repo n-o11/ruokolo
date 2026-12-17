@@ -12,7 +12,11 @@ export interface TrackerDefinition {
   enabled: boolean;
   pinned: boolean;
   archived: boolean;
+  sourceId?: string;
+  displayUnit?: string;
   simpleWater?: boolean;
+  emoji?: string;
+  goal?: { amount: number; unit: string; direction: 'minimum' | 'maximum'; source: string };
   mode?: 'daily' | 'repeat';
   unit?: string;
   labels?: string[];

@@ -1,4 +1,15 @@
 <script lang="ts">
+ import GroupedInput from "./GroupedInput.svelte";
+ import { groupedInputs } from "$lib/domain/grouped-input";
+ import {trackerExplanation} from '$lib/domain/explanations';
+ import Evidence from './Evidence.svelte';
+ import WaterSetup from './WaterSetup.svelte';
+ import { defaultTrackers } from '$lib/domain/catalogue';
+ import { convertUnit } from '$lib/domain/units';
+ let changingTarget = $state(false);
+  import TrackerGlyph from './TrackerGlyph.svelte';
+  import { locale, translate as t, formatNumber } from '$lib/i18n';
+  import { displayName } from '$lib/presentation';
   import { untrack } from 'svelte';
   import { plantLogTrackerId } from '$lib/domain/plants';
   import { completedDays, ongoingDaily } from '$lib/domain/challenges';
@@ -6,19 +17,21 @@
   import type { LocalDate } from '$lib/domain/local-date';
   import { allowsEvents, ingredientOptions, isFoodTracker, type assessAbstinence } from '$lib/domain/daily';
   import { observationLabels, observationState, type DailyObservation, type LogEntry, type Observation, type TrackerDefinition } from '$lib/domain/trackers';
-  import { answerWater, answerPresence, changeEvent, changeObservation, ReviewEntry, updateObservation, type Undo } from '$lib/data/logging';
+  import { answerPresence, changeEvent, changeObservation, ReviewEntry, updateObservation, type Undo } from '$lib/data/logging';
   import QuickPlantLog from './QuickPlantLog.svelte';
   import ObservationEditor from './ObservationEditor.svelte';
   import Sheet from './Sheet.svelte';
   import PrimaryTrackerInput from './PrimaryTrackerInput.svelte';
-  import { acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
+  import { ratingLabels, acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
   import AnswerPair from './AnswerPair.svelte';
   import { formatDate } from '$lib/domain/periods';
   import { Flag, Minus, Plus } from './icons';
-  import { stateIcons, trackerIcon } from './icons';
+  import { stateIcons } from './icons';
 
-  let { tracker, date, waterEnough, observation, events, linkedEvents, assessment, sourceNames, progress = [], mutate, undo, undoLast, advanced = false, initialOpen = false }: {
+  let { selections = [], tracker, date, waterEnough, observation, events, linkedEvents, assessment, sourceNames, progress = [], mutate, undo, undoLast, advanced = false, iconStyle = 'line', initialOpen = false }: {
+    selections?: DailyObservation[];
     tracker: TrackerDefinition;
+    iconStyle?: 'line' | 'emoji' | 'none';
     progress?: DayChallenge[];
     date: LocalDate;
     waterEnough?: boolean;
@@ -35,6 +48,10 @@
   } = $props();
 
   const stateId = $props.id();
+  let selectionOnly=$derived(['weather:daily','work:daily'].includes(tracker.id));
+  let selectionLabel=$derived(groupedInputs[tracker.id]?.[0].ids.filter(id=>selections.some(r=>r.trackerId===id && r.state==='positive')).map(id=>displayName(defaultTrackers.find(t=>t.id===id),$locale)).join(', '));
+  let inlineRating = $derived(['lifestyle:energy-level','lifestyle:mood','lifestyle:stress-level'].includes(tracker.id));
+  async function rate(amount:number) { await mutate(()=>changeObservation(tracker.id,date,{state:'positive',value:{kind:'number',amount,unit:'score',measure:'rating'},note:observation?.note}), displayName(tracker,$locale)+t(' updated.',$locale)); }
   let plantBatch = $derived(tracker.id === plantLogTrackerId);
   let editor = $state<string>();
   let review = $state('');
@@ -49,8 +66,6 @@
   let conflict = $derived(!assessment && presence && (positiveEvents || dailyState === 'positive') &&
     (dailyState === 'negative' || events.some(event => event.state === 'negative')));
   let label = $derived(recordedLabel(tracker, observation));
-  let water = $derived(tracker.id === 'lifestyle:water-intake');
-  let Icon = $derived(trackerIcon(tracker));
   let symptom = $derived(tracker.groupId === 'symptoms' || tracker.id.startsWith('symptoms:'));
   let StateIcon = $derived(stateIcons[shownState]);
   let measurement = $derived(numericInput(tracker, observation));
@@ -61,11 +76,11 @@
   const minuteUnits = ['min', 'minutes'];
   let compactValue = $derived(amount !== undefined
     ? (tracker.kind === 'duration' && [...hourUnits, ...minuteUnits].includes(unit.toLowerCase())
-      ? formatDuration(amount, unit) : amount + (unit === 'count' ? '' : ' ' + unit))
-    : events.length + linkedEvents.length > 0 ? (events.length + linkedEvents.length) + ' events' : '');
+      ? formatDuration(amount, unit) : formatNumber(amount, $locale) + (unit === 'count' ? '' : ' ' + unit))
+    : events.length + linkedEvents.length > 0 ? (events.length + linkedEvents.length) + t(" events", $locale) : '');
 
   let visibleValue = $derived(presence ? label || (advanced ? compactValue : '') :
-    incomplete ? 'Needs a value' : stepper && amount !== undefined ? compactValue : label);
+    incomplete ? t("Needs a value", $locale) : stepper && amount !== undefined ? (tracker.kind === 'duration' ? compactValue : label) : label);
 
   function formatDuration(value: number, storedUnit: string) {
     const mins = Math.round(minuteUnits.includes(storedUnit.toLowerCase()) ? value : value * 60);
@@ -76,15 +91,9 @@
     open = true;
   }
 
-  function hydration(value: 'positive' | 'negative') {
-    const yes = value === 'positive';
-    void mutate(() => answerWater(date, yes),
-      'Enough water? ' + (waterEnough === yes ? 'Cleared' : yes ? 'Yes' : 'No') + ' · ' + formatDate(date));
-  }
-
   async function answer(value: 'positive' | 'negative') {
     const selected = date;
-    const label = value === dailyState ? 'cleared' : value === 'positive' ? 'Yes' : 'No';
+    const label = value === dailyState ? t("cleared", $locale) : value === 'positive' ? t("Yes", $locale) : t("No", $locale);
     await mutate(async () => {
       try {
         return (await answerPresence(tracker.id, selected, value)).undo;
@@ -92,7 +101,7 @@
         if (issue instanceof ReviewEntry) { review = issue.message; showDetails(); }
         throw issue;
       }
-    }, tracker.name + ' · ' + label + ' · ' + formatDate(selected));
+    }, displayName(tracker, $locale) + ' · ' + label + ' · ' + formatDate(selected));
   }
 
   function adjust(direction: 1 | -1) {
@@ -115,7 +124,7 @@
         tracker.id === 'lifestyle:water-intake' && normalized === 'ml' ? 250 : 1;
       const next = Math.max(0, Math.round(((current?.amount ?? 0) + direction * step) * 10000) / 10000);
       return { state: 'positive', value: { kind: 'number', amount: next, unit: storedUnit, measure }, note: previous?.note };
-    }), tracker.name + ' updated.');
+    }), displayName(tracker, $locale) + t(" updated.", $locale));
   }
 
   function setState(next: 'positive' | 'negative' | 'unknown' | 'missing') {
@@ -124,17 +133,17 @@
     void mutate(() => updateObservation(tracker.id, date, (current) => {
       if (current?.state === next) return current;
       return next === 'missing' ? undefined : { state: next, note: current?.note };
-    }), tracker.name + (next === 'positive' ? ' recorded.' : ' updated.'));
+    }), displayName(tracker, $locale) + (next === 'positive' ? t(" recorded.", $locale) : t(" updated.", $locale)));
   }
 
   async function addWater(litres: number) {
     return mutate(() => updateObservation(tracker.id, date, (previous) => {
       const current = numericInput(tracker, previous);
-      const unit = current?.unit.toLowerCase();
-      if (current && unit !== 'ml' && unit !== 'l') return previous;
-      const total = (current?.amount ?? 0) / (unit === 'ml' ? 1000 : 1) + litres;
-      return { state: 'positive', value: { kind: 'number', amount: Math.round(total * 1e6) / 1e6, unit: 'L', measure: 'quantity' }, note: previous?.note };
-    }), tracker.name + ' updated.');
+      if(current && convertUnit(current.amount,current.unit,'L') === undefined) return previous;
+      const unit = current?.unit ?? 'L';
+      const total = (current?.amount ?? 0) + convertUnit(litres, 'L', unit)!;
+      return { state: 'positive', value: { kind: 'number', amount: Math.round(total * 1e6) / 1e6, unit, measure: 'quantity' }, note: previous?.note };
+    }), displayName(tracker, $locale) + t(" updated.", $locale));
   }
 
   async function saveEvent(value: Observation, details: Pick<LogEntry, 'food' | 'meal' | 'localTime' | 'plantIds' | 'medicationName'>) {
@@ -147,13 +156,13 @@
       ...value, ...details, ...timing, id, trackerId: tracker.id, date,
       createdAt: existing ? existing.createdAt : Date.now()
     }),
-      existing ? 'Event updated.' : 'Event recorded.');
+      existing ? t("Event updated.", $locale) : t("Event recorded.", $locale));
     if (saved) editor = undefined;
     return saved;
   }
 
   async function saveObservation(value: Observation) {
-    const saved = await mutate(() => changeObservation(tracker.id, date, value), tracker.name + ' updated.');
+    const saved = await mutate(() => changeObservation(tracker.id, date, value), displayName(tracker, $locale) + t(" updated.", $locale));
     if (saved) {
       editor = undefined;
       if (!presence && !allowsEvents(tracker) && tracker.id !== 'lifestyle:water-intake') open = false;
@@ -169,98 +178,98 @@
   }
 </script>
 
-<article class="tracker-tile" class:simple-tile={!advanced} class:symptom-tile={symptom} aria-label={tracker.name} data-observation={conflict ? 'conflict' : shownState}>
-  <button class="tile-name" type="button" aria-label={water ? 'Open Water intake details' : 'Details for ' + tracker.name} onclick={showDetails}>
-    {#if !plantBatch}<span class="tile-icon" style:--tracker-colour={tracker.color}><Icon size={20} strokeWidth={1.7} /></span>{/if}
+<article class="tracker-tile" class:rating-row={inlineRating} class:simple-tile={!advanced} class:symptom-tile={symptom} aria-label={displayName(tracker, $locale)} data-observation={conflict ? 'conflict' : shownState}>
+  <button class="tile-name" type="button" aria-label={t("Details for ", $locale) + displayName(tracker, $locale)} onclick={showDetails}>
+    {#if !plantBatch && iconStyle !== 'none'}<span class="tile-icon" style:--tracker-colour={tracker.color}><TrackerGlyph {tracker} /></span>{/if}
     <span class="tracker-copy">
-    <strong>{plantBatch ? 'Entries' : tracker.name}</strong>
-    {#if water}
-      <small id={stateId}>Drank enough?{#if amount !== undefined} · <span>{compactValue}</span>{:else if dailyState === 'unknown'} · Amount unknown{:else if label} · Earlier check-in{/if}</small>
-    {:else if presence && !plantBatch}
+    <strong>{plantBatch ? t("Entries", $locale) : displayName(tracker, $locale)}</strong>
+    {#if presence && !plantBatch}
       <small id={stateId} class:conflict={conflict || assessment?.status === 'contradicted'}>
-        {#if conflict}± Conflicting evidence
-        {:else if assessment?.status === 'contradicted'}Conflicting records
-        {:else if assessment?.status === 'uncertain'}Unconfirmed
-        {:else if shownState === 'unknown'}Unknown
-        {:else if shownState === 'missing'}<span class="sr-only">Unrecorded</span>
-        {:else if visibleValue}{visibleValue}
-        {:else if positiveEvents}From journal entries{/if}
+        {#if conflict}{t("± Conflicting evidence", $locale)}{:else if assessment?.status === 'contradicted'}{t("Conflicting records", $locale)}{:else if assessment?.status === 'uncertain'}{t("Unconfirmed", $locale)}{:else if shownState === 'unknown'}{t("Unknown", $locale)}{:else if shownState === 'missing'}<span class="sr-only">{t("Unrecorded", $locale)}</span>
+        {:else if visibleValue}{tracker.kind === 'notes' || tracker.kind === 'unique-items' ? visibleValue : t(visibleValue || '', $locale)}
+        {:else if positiveEvents}{t("From journal entries", $locale)}{/if}
       </small>
     {/if}
     {#if progress.length}
       {@const item = progress[0]}
-      <small class="linked-progress"><Flag size={13} /> {item.name} · {ongoingDaily(item.period) ? completedDays(item.total) : item.total + ' of ' + item.target}{progress.length > 1 ? ' · +' + (progress.length - 1) : ''}</small>
+      <small class="linked-progress"><Flag size={13} /> {displayName(item, $locale)} · {ongoingDaily(item.period) ? completedDays(item.total) : item.total + t(" of ", $locale) + item.target}{progress.length > 1 ? ' · +' + (progress.length - 1) : ''}</small>
       {#if !ongoingDaily(item.period)}
         <span class="progress-track"><span style:width={Math.min(100, 100 * item.total / Math.max(1, item.target)) + '%'}></span></span>
       {/if}
     {/if}
     </span>
   </button>
-  {#if water}
-    <AnswerPair name="Drank enough water" state={waterEnough === undefined ? undefined : waterEnough ? 'positive' : 'negative'} answer={hydration} describedBy={stateId} />
+  {#if selectionOnly}<button class="tile-main" type="button" onclick={showDetails}>{selectionLabel || t("Select",$locale)}</button>
+  {:else if inlineRating}<div class="inline-ratings" role="group" aria-label={displayName(tracker,$locale)}>{#each ratingLabels(tracker) as label,index}<button type="button" aria-pressed={measurement?.amount===index+1} onclick={()=>rate(index+1)}>{t(label,$locale)}</button>{/each}</div>
   {:else if !plantBatch && presence}
-    <AnswerPair name={tracker.name} state={conflict || assessment?.status === 'contradicted' ? undefined : shownState}
+    <AnswerPair name={displayName(tracker, $locale)} state={conflict || assessment?.status === 'contradicted' ? undefined : shownState}
       {answer} describedBy={stateId} />
   {:else if !plantBatch}
-    <button class="tile-main" type="button" aria-label={'Open ' + tracker.name + ' details'}
+    <button class="tile-main" type="button" aria-label={t("Open ", $locale) + displayName(tracker, $locale) + t(" details", $locale)}
       aria-describedby={stateId} onclick={showDetails}>
       <span class="tile-state" id={stateId}>
-        {#if visibleValue}<span class="tile-value">{visibleValue}</span>
-        {:else if !presence && shownState === 'missing'}<Plus size={16}/>Log
-        {:else}<StateIcon size={16}/>{presence || shownState !== 'positive' ? observationLabels[shownState] : 'Recorded'}{/if}
+        {#if visibleValue}<span class="tile-value">{tracker.kind === 'notes' || tracker.kind === 'unique-items' ? visibleValue : t(visibleValue || '', $locale)}</span>
+        {:else if !presence && shownState === 'missing'}<Plus size={16}/>{t("Log", $locale)}{:else}<StateIcon size={16}/>{presence || shownState !== 'positive' ? t(observationLabels[shownState], $locale) : t("Recorded", $locale)}{/if}
       </span>
     </button>
   {/if}
   {#if advanced && stepper && !tracker.simpleWater && Boolean(unit) && (tracker.id !== 'lifestyle:water-intake' || ['l', 'ml'].includes(unit.toLowerCase()))}
     <div class="tile-steps">
       {#if amount !== undefined && amount > 0}
-        <button type="button" class="icon-button" aria-label={'Decrease ' + tracker.name} onclick={() => adjust(-1)}><Minus size={16} /></button>
+        <button type="button" class="icon-button" aria-label={t("Decrease ", $locale) + displayName(tracker, $locale)} onclick={() => adjust(-1)}><Minus size={16} /></button>
       {/if}
-      <button type="button" class="icon-button" aria-label={'Increase ' + tracker.name} title={tracker.id === 'lifestyle:water-intake' ? 'Add 250 ml' : undefined} onclick={() => adjust(1)}><Plus size={16} /></button>
+      <button type="button" class="icon-button" aria-label={t("Increase ", $locale) + displayName(tracker, $locale)} title={tracker.id === 'lifestyle:water-intake' ? t("Add 250 ml", $locale) : undefined} onclick={() => adjust(1)}><Plus size={16} /></button>
     </div>
   {/if}
 </article>
 
 {#if open}
-<Sheet title={tracker.name} close={() => { open = false; review = ''; editor = undefined; }}>
-  {#if review}<p role="status">{review}</p>{/if}
-  {#if water}
-    <p class="journal-key">The amount is optional. It doesn’t change your answer to “Drank enough?” Only measured amounts count toward water targets.</p>
-  {/if}
+<Sheet title={displayName(tracker, $locale)} close={() => { open = false; review = ''; editor = undefined; }}>
+<Evidence explanation={trackerExplanation(tracker.goal?.source ?? tracker.sourceId ?? tracker.id)} />
+{#if groupedInputs[tracker.id]}<GroupedInput {tracker} {date} {mutate} close={()=>{open=false;}} />
+{:else}
+{#if ['lifestyle:fasting','meals:juice-cleanse'].includes(tracker.id)}<p>{t('Fasting and juice cleanses are observations, not recommendations or claims of benefit.', $locale)}</p>{/if}
+{#if !tracker.goal && (tracker.id === 'lifestyle:walking' || tracker.sourceId === 'lifestyle:walking')}
+<button onclick={() => changingTarget = !changingTarget}>{t('Recording mode', $locale)}</button>
+{#if changingTarget}{@const source=defaultTrackers.find(t=>t.id==='lifestyle:walking')!}<WaterSetup tracker={source} previous={tracker} close={() => { changingTarget=false; open=false; }} />{/if}
+{/if}
+  {#if review}<p role="status">{t(review, $locale)}</p>{/if}
+  {#if tracker.id === 'lifestyle:water-intake' && waterEnough !== undefined}<p class="journal-key">{t("Earlier check-in without a defined target:", $locale)} {waterEnough ? t("Yes", $locale) : t("No", $locale)}{t(". This is separate from measured amounts.", $locale)}</p>{/if}
+  {#if tracker.goal}<button onclick={() => changingTarget = !changingTarget}>{t('Change target', $locale)}</button>{#if changingTarget}{@const source = defaultTrackers.find(t => t.id === tracker.goal?.source)}{#if source}<WaterSetup tracker={source} previous={tracker} close={() => { changingTarget = false; open = false; }} />{/if}{/if}<p>{tracker.goal.direction === 'minimum' ? '≥' : '≤'} {formatNumber(tracker.goal.amount, $locale)} {tracker.goal.unit}{t(". This personal target stays attached to this tracker and its history.", $locale)}</p>{/if}
   {#if !plantBatch && !presence}
-    {#if incomplete}<p class="log-detail">This earlier entry needs a value. Choose a value or update its status.</p>{/if}
+    {#if incomplete}<p class="log-detail">{t("This earlier entry needs a value. Choose a value or update its status.", $locale)}</p>{/if}
     {#if !editor}
       <PrimaryTrackerInput {tracker} {observation} save={saveObservation} {addWater} />
     {/if}
     <details>
-      <summary>Recording status</summary>
+      <summary>{t("Change entry", $locale)}</summary>
       <div class="actions">
-        <button type="button" aria-pressed={dailyState === 'unknown'} onclick={() => setState('unknown')}>Unknown</button>
-        <button type="button" aria-pressed={dailyState === 'missing'} onclick={() => setState('missing')}>Not recorded</button>
+        <button type="button" aria-pressed={dailyState === 'unknown'} onclick={() => setState('unknown')}>{t("I don't know", $locale)}</button>
+        <button type="button" aria-pressed={dailyState === 'missing'} onclick={() => setState('missing')}>{t('Remove entry', $locale)}</button>
       </div>
     </details>
     {#if observation?.note}<p class="log-detail">{observation.note}</p>{/if}
     {#if allowsEvents(tracker)}
-      <button type="button" onclick={() => { editor = editor === 'new' ? undefined : 'new'; }}>Add event</button>
+      <button type="button" onclick={() => { editor = editor === 'new' ? undefined : 'new'; }}>{t("Add event", $locale)}</button>
       {#if editor === 'new'}<ObservationEditor {tracker} eventMode save={saveEvent} cancel={() => { editor = undefined; }} />{/if}
     {/if}
   {/if}
   {#if !plantBatch && presence}
-  <p class="sheet-label">Daily check-in</p>
+  <p class="sheet-label">{t("Daily check-in", $locale)}</p>
   <div class="actions">
-    <button class="quick-yes" type="button" aria-label={'Yes: ' + tracker.name}
-      aria-pressed={dailyState === 'positive'} onclick={() => setState('positive')}>Yes</button>
+    <button class="quick-yes" type="button" aria-label={t("Yes: ", $locale) + displayName(tracker, $locale)}
+      aria-pressed={dailyState === 'positive'} onclick={() => setState('positive')}>{t("Yes", $locale)}</button>
     {#each ['negative', 'unknown', 'missing'] as next}
       <button type="button" aria-pressed={dailyState === next} onclick={() => setState(next as typeof dailyState)}>
-        {observationLabels[next as typeof dailyState]}
+        {t(next === 'unknown' ? "I don't know" : next === 'missing' ? 'Remove entry' : observationLabels[next as typeof dailyState], $locale)}
       </button>
     {/each}
   </div>
   <div class="actions sheet-tools">
-    <button type="button" aria-expanded={editor === 'daily'} onclick={() => { editor = editor === 'daily' ? undefined : 'daily'; }}>Edit details</button>
+    <button type="button" aria-expanded={editor === 'daily'} onclick={() => { editor = editor === 'daily' ? undefined : 'daily'; }}>{t("Edit details", $locale)}</button>
     {#if allowsEvents(tracker)}
       <button type="button" aria-expanded={editor === 'new'}
-        onclick={() => { editor = editor === 'new' ? undefined : 'new'; }}>{isFoodTracker(tracker) ? 'Add food event' : tracker.groupId === 'medication' || tracker.id.startsWith('medication:') ? 'Add intake' : 'Add event'}</button>
+        onclick={() => { editor = editor === 'new' ? undefined : 'new'; }}>{isFoodTracker(tracker) ? t("Add food event", $locale) : tracker.groupId === 'medication' || tracker.id.startsWith('medication:') ? t("Add intake", $locale) : t("Add event", $locale)}</button>
     {/if}
   </div>
 
@@ -268,21 +277,21 @@
     <p class="log-detail">{[detail(observation), observation.note === detail(observation) ? undefined : observation.note].filter(Boolean).join(' · ')}</p>
   {/if}
   {#if conflict || (positiveEvents && observation && observation.state !== 'positive')}
-    <p class="log-detail">The daily state and recorded events differ. Edit the daily state or the events below.</p>
+    <p class="log-detail">{t("The daily state and recorded events differ. Edit the daily state or the events below.", $locale)}</p>
   {/if}
   {#if linkedEvents.length}
-    <p class="log-detail">Also recorded under {linkedEvents.map((event) =>
+    <p class="log-detail">{t("Also recorded under", $locale)} {linkedEvents.map((event) =>
       event.food?.name || sourceNames.get(event.trackerId) || event.trackerId).join(', ')}.</p>
   {/if}
   {#if assessment}
-    <p class="log-detail">{assessment.definition}</p>
+    <p class="log-detail">{t(assessment.definition, $locale)}</p>
     {#if assessment.status === 'contradicted'}
-      <p class="log-detail"><strong>{assessment.claim === 'positive' ? 'Confirmation conflicts with logged consumption' : 'Logged consumption rules this out'}</strong>
+      <p class="log-detail"><strong>{assessment.claim === 'positive' ? t("Confirmation conflicts with logged consumption", $locale) : t("Logged consumption rules this out", $locale)}</strong>
         · {assessment.sources.map((id) => sourceNames.get(id) ?? id).join(', ')}.</p>
     {:else if assessment.status === 'uncertain'}
-      <p class="log-detail"><strong>Unconfirmed</strong> · ingredient information is incomplete.</p>
+      <p class="log-detail"><strong>{t("Unconfirmed", $locale)}</strong> {t("· ingredient information is incomplete.", $locale)}</p>
     {:else if assessment.status === 'confirmed'}
-      <p class="log-detail"><strong>Confirmed by you</strong></p>
+      <p class="log-detail"><strong>{t("Confirmed by you", $locale)}</strong></p>
     {/if}
   {/if}
 
@@ -294,18 +303,18 @@
 
   {/if}
   {#if events.length}
-    <ul class="plain-list events" aria-label={plantBatch ? 'Saved plant entries' : undefined}>
+    <ul class="plain-list events" aria-label={plantBatch ? t("Saved plant entries", $locale) : undefined}>
       {#each events as event, index (event.id)}
         <li>
-          <strong>{event.medicationName || event.food?.name || 'Event ' + (index + 1)}</strong>
-          <span>{[event.localTime, detail(event), event.meal?.occasion === 'main' ? 'Main meal' : event.meal?.occasion === 'snack' ? 'Snack' : undefined,
-            event.meal?.ingredients ? 'Ingredients: ' + ingredientOptions[event.meal.ingredients] : undefined, event.note].filter(Boolean).join(' · ')}</span>
+          <strong>{event.medicationName || event.food?.name || t("Event ", $locale) + (index + 1)}</strong>
+          <span>{[event.localTime, detail(event), event.meal?.occasion === 'main' ? t("Main meal", $locale) : event.meal?.occasion === 'snack' ? t("Snack", $locale) : undefined,
+            event.meal?.ingredients ? t("Ingredients: ", $locale) + ingredientOptions[event.meal.ingredients] : undefined, event.note].filter(Boolean).join(' · ')}</span>
           <div class="actions">
-            <button type="button" aria-label={'Edit event ' + (index + 1)} onclick={() => { editor = event.id; }}>Edit</button>
-            <button type="button" aria-label={'Remove event ' + (index + 1)} onclick={() => {
+            <button type="button" aria-label={t("Edit event ", $locale) + (index + 1)} onclick={() => { editor = event.id; }}>{t("Edit", $locale)}</button>
+            <button type="button" aria-label={t("Remove event ", $locale) + (index + 1)} onclick={() => {
               if (editor === event.id) editor = undefined;
-              void mutate(() => changeEvent(event.id), 'Event removed.');
-            }}>Remove</button>
+              void mutate(() => changeEvent(event.id), t("Event removed.", $locale));
+            }}>{t("Remove", $locale)}</button>
           </div>
           {#if editor === event.id && plantBatch}
             <QuickPlantLog today={date} entry={event} close={() => { editor = undefined; }} />
@@ -316,6 +325,7 @@
       {/each}
     </ul>
   {/if}
-  {#if undo}<button type="button" class="text-button" onclick={undoLast}>Undo</button>{/if}
+  {#if undo}<button type="button" class="text-button" onclick={undoLast}>{t("Undo", $locale)}</button>{/if}
+{/if}
 </Sheet>
 {/if}

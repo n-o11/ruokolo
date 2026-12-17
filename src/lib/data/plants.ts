@@ -34,7 +34,7 @@ export function logPlants(date: LocalDate, plantIds: string[], entryId?: string,
     const categoryIds = [...new Set(additions.flatMap(({ category, id }) => {
       const linked = categoryTracker[category];
       if (!linked) return [];
-      return id === 'plant:oats' && !lookupKey(product).includes('milk')
+      return id === 'plant:oats' && !/milk|milch|drink/.test(lookupKey(product))
         ? [linked, 'food:whole-grains'] : [linked];
     }))];
     for (const id of categoryIds) {

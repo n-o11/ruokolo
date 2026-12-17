@@ -15,7 +15,7 @@ async function waitForShell(page: Page) {
 }
 
 async function startJournal(page: Page) {
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('button', { name: 'Day options', exact: true })).toBeVisible();
 }
 
@@ -84,7 +84,7 @@ test('first offline visits, route reloads and journal edits use only the app she
   await offline.getByRole('button', { name: 'Add plant Avocado' }).click();
   await expect(search).toHaveValue('');
   await offline.reload();
-  await expect(offline.getByText('2 logged')).toBeVisible();
+  await expect(offline.getByText('2 logged today',{exact:true})).toBeVisible();
   const snapshot = await offline.evaluate(async (scope) => {
     const owned = 'eatpattern-shell:' + encodeURIComponent(scope) + ':';
     const keys = await caches.keys();

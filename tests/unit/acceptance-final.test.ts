@@ -1,0 +1,12 @@
+import 'fake-indexeddb/auto';
+import {beforeEach,afterEach,it,expect} from 'vitest';
+import {db} from '../../src/lib/data/database';
+import {removeGroupedEntry} from '../../src/lib/data/logging';
+import {readConfiguration} from '../../src/lib/data/configuration';
+import {categories,lifestyleCategories} from '../../src/lib/domain/categories';
+import {defaultTrackers} from '../../src/lib/domain/catalogue';
+import {collectBackup,restoreBackup} from '../../src/lib/data/backup';
+import {parseLocalDate} from '../../src/lib/domain/local-date';
+beforeEach(async()=>{await db.open();});afterEach(async()=>{await db.delete();});
+it('uses canonical categories and preserves work IDs through old backup restoration',async()=>{const work=defaultTrackers.find(t=>t.id==='work:daily')!;await db.trackers.put({...work,groupId:'work'});const backup=await collectBackup();await restoreBackup(backup);const config=await readConfiguration();expect(config.trackers.find(t=>t.id===work.id)?.groupId).toBe('social');expect(config.trackers.find(t=>t.id==='connection:hugs')?.groupId).toBe('connection');expect(config.groups.slice(0,categories.length).map(g=>g.id)).toEqual(categories.map(g=>g.id));expect(config.groups.some(g=>g.id==='work')).toBe(false);expect(lifestyleCategories.map(c=>c.id)).toEqual(['food','meals','substances','medication','lifestyle','sleep','digital','connection','social','weather','travel']);});
+it('removes only the selected-date group and restores original unknowns, notes and events with Undo',async()=>{const date=parseLocalDate('2026-12-17'),other=parseLocalDate('2026-12-16');await db.setDailyObservation('weather:daily',date,{state:'positive',note:'Keep parent'});await db.setDailyObservation('weather:rain',date,{state:'unknown',note:'Keep unknown'});await db.setDailyObservation('weather:daily',other,{state:'negative'});await db.setDailyObservation('work:daily',date,{state:'positive'});await db.logEntries.put({id:'old',trackerId:'weather:wind',date,state:'positive',note:'Old event'});const before=await collectBackup();const undo=await removeGroupedEntry('weather:daily',date);expect(await db.getDailyObservation('weather:daily',date)).toBeUndefined();expect(await db.getDailyObservation('weather:rain',date)).toBeUndefined();expect(await db.logEntries.get('old')).toBeUndefined();expect((await db.getDailyObservation('weather:daily',other))?.state).toBe('negative');expect((await db.getDailyObservation('work:daily',date))?.state).toBe('positive');expect(await undo()).toBe(true);expect((await collectBackup()).data).toEqual(before.data);});

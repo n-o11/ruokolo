@@ -5,12 +5,12 @@ test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Berlin' })
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name, exact: true }).click();
 const tile = (page: Page, name: string) => page.getByRole('article', { name, exact: true });
 const close = (page: Page) => page.getByRole('button', { name: 'Close dialog' }).click();
-const shot = (page: Page, name: string) => page.screenshot({ path: 'test-results/tracker-inputs/' + name + '.png', animations: 'disabled' });
+const shot = (page: Page, name: string) => process.env.CAPTURE_REGRESSION_SCREENSHOTS ? page.screenshot({ path: 'test-results/tracker-inputs/' + name + '.png', animations: 'disabled' }) : Promise.resolve();
 
 async function seed(page: Page) {
   await page.clock.setFixedTime(new Date('2026-01-03T12:00:00Z'));
   await page.goto('./');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await page.evaluate(async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const open = indexedDB.open('eatpattern');
@@ -37,18 +37,19 @@ async function seed(page: Page) {
 
 test('rates directly, renders historical labels, and corrects an earlier boolean mood entry', async ({ page }) => {
   await seed(page);
-  for (const [name, selection] of [['Mood', 'Good'], ['Energy level', 'Normal'], ['Stress level', 'Medium'], ['Sleep quality', 'Fair']]) {
-    await tile(page, name).getByRole('button', { name: 'Open ' + name + ' details' }).click();
+  for (const [name, selection] of [['Mood', 'Good'], ['Energy level', 'Moderate'], ['Stress level', 'Moderate'], ['Sleep quality', 'Fair']]) {
+    await tile(page, name).getByRole('button', { name: ['Mood','Energy level','Stress level'].includes(name) ? 'Details for ' + name : 'Open ' + name + ' details' }).click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('button', { name: /^(Yes|No|Add event|Edit details)$/ })).toHaveCount(0);
     if (name === 'Mood') await shot(page, 'mood');
     await sheet.getByRole('button', { name: selection, exact: true }).click();
-    await expect(tile(page, name).locator('.tile-value')).toHaveText(selection);
-    await expect(tile(page, name).locator('.tile-value')).not.toHaveCSS('font-size', '0px');
+    if (name === 'Sleep quality') await expect(tile(page, name).locator('.tile-value')).toHaveText(selection);
+    else await expect(tile(page,name).getByRole('button',{name:selection,exact:true})).toHaveAttribute('aria-pressed','true');
   }
   await tile(page, 'Mood').scrollIntoViewIfNeeded();
   await shot(page, 'today-ratings');
   await nav(page, 'Insights');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await tile(page, 'Mood').getByRole('button', { name: 'Open statistics for Mood' }).click();
   const insight = page.getByRole('dialog', { name: 'Mood' });
   await expect(insight.getByText('Good · 1')).toBeVisible();
@@ -58,8 +59,9 @@ test('rates directly, renders historical labels, and corrects an earlier boolean
   await page.getByLabel('Calendar view').selectOption('matrix');
   await expect(page.getByRole('link', { name: /Mood.*Jan 3, 2026.*Good/ })).toBeVisible();
   await page.getByRole('link', { name: /Mood.*Jan 2, 2026.*Needs a value/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Okay', exact: true }).click();
-  await expect(tile(page, 'Mood')).toContainText('Okay');
+  await page.getByRole('link', { name: 'Edit entry' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Neutral', exact: true }).click();
+  await expect(tile(page, 'Mood')).toContainText('Neutral');
 });
 
 test('enters measurements including zero and records optional symptom and medication details', async ({ page, context }) => {
@@ -95,7 +97,7 @@ test('enters measurements including zero and records optional symptom and medica
   await expect(water).toContainText('1.5 L');
   await close(page);
 
-  for (const name of ['Fruit', 'Headache', 'Painkillers']) {
+  for (const name of ['Fruit', 'Headache', 'Pain medication']) {
     await tile(page, name).getByRole('button', { name: 'Yes: ' + name }).click();
     await expect(tile(page, name)).toHaveAttribute('data-observation', 'positive');
   }
@@ -106,7 +108,7 @@ test('enters measurements including zero and records optional symptom and medica
   await sheet.getByRole('button', { name: 'Save observation' }).click();
   await expect(tile(page, 'Headache')).toContainText('Moderate');
   await close(page);
-  await page.getByRole('button', { name: 'Details for Painkillers' }).click();
+  await page.getByRole('button', { name: 'Details for Pain medication' }).click();
   await sheet.getByRole('button', { name: 'Add intake' }).click();
   await sheet.getByLabel('Medication or supplement name (optional)').fill('Example medicine');
   await shot(page, 'medication');
@@ -118,10 +120,10 @@ test('enters measurements including zero and records optional symptom and medica
   await page.getByRole('link', { name: /My trackers/ }).click();
   await page.getByRole('checkbox', { name: 'Show advanced controls' }).check();
   await nav(page, 'Today');
-  await tile(page, 'Mood').getByRole('button', { name: 'Open Mood details' }).click();
+  await tile(page, 'Mood').getByRole('button', { name: 'Details for Mood' }).click();
   await expect(sheet.getByRole('button', { name: 'Yes', exact: true })).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Great', exact: true }).click();
-  await expect(tile(page, 'Mood').locator('.tile-value')).toHaveText('Great');
+  await sheet.getByRole('button', { name: 'Very good', exact: true }).click();
+  await expect(tile(page,'Mood').getByRole('button',{name:'Very good',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.getRegistration();
     return registration?.active?.state === 'activated';
@@ -132,7 +134,7 @@ test('enters measurements including zero and records optional symptom and medica
   expect(response?.fromServiceWorker()).toBe(true);
   await offline.reload();
   await expect(tile(offline, 'Water intake')).toContainText('1.5 L');
-  await expect(tile(offline, 'Mood')).toContainText('Great');
+  await expect(tile(offline, 'Mood')).toContainText('Very good');
 });
 
 test('custom rating labels and quantity units persist without reinterpreting earlier entries', async ({ page }) => {
@@ -192,7 +194,7 @@ test('offers challenge links for compatible tracker types and measurement units'
   await expect(tile(page, 'Water total')).toBeVisible();
 });
 
-test('keeps one-tap water completion when quantity shortcuts are hidden', async ({ page }) => {
+test('keeps measured water available when quantity shortcuts are hidden', async ({ page }) => {
   await seed(page);
   await nav(page, 'Settings');
   await page.getByRole('link', { name: /My trackers/ }).click();
@@ -201,10 +203,13 @@ test('keeps one-tap water completion when quantity shortcuts are hidden', async 
   await page.getByLabel('Hide water quantity shortcuts in advanced mode').check();
   await page.getByRole('button', { name: 'Save tracker' }).click();
   await nav(page, 'Today');
-  await page.getByRole('button', { name: 'Yes: Drank enough water' }).click();
-  await expect(page.getByRole('button', { name: 'Yes: Drank enough water' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Open Water intake details' }).click();
+  await page.getByRole('button', { name: '+500 ml' }).click();
+  await close(page);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Yes: Drank enough water' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile(page, 'Water intake')).toContainText('0.5 L');
+  await expect(page.getByRole('button', { name: /Drank enough/ })).toHaveCount(0);
   await nav(page, 'Insights');
-  await expect(tile(page, 'Water intake')).toContainText('Enough water? 1 Yes');
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await expect(tile(page, 'Water intake')).toContainText('0.5 L');
 });

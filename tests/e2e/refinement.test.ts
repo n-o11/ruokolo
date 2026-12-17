@@ -4,7 +4,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
   const output = 'test-results/responsive-layouts';
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'What matters to you?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Ruokolo' })).toBeVisible();
   for (const width of [360, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -13,19 +13,17 @@ test('captures isolated light and dark views and checks responsive layouts', asy
 
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.screenshot({ path: output + '/onboarding-' + scheme + '.png', animations: 'disabled' });
+    if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: output + '/onboarding-' + scheme + '.png', animations: 'disabled' });
   }
 
   await page.goto('settings/#trackers');
   for (const [group, names] of [
-    ['Food & drinks', ['Fruit', 'Chips & salty snacks']],
-    ['Meal origin & ingredient knowledge', ['Home-cooked meals', 'Takeaway/delivery']],
-    ['Symptoms & wellbeing', ['Headache', 'Cough']],
-    ['Activity & lifestyle', ['Yoga', 'Water intake', 'Sleep duration']]
+    ['Food & Drinks', ['Fruit', 'Chips & salty snacks']],
+    ['Eating Habits', ['Home-cooked meals', 'Restaurant, takeaway & delivery']],
+    ['Physical wellbeing', ['Headache', 'Cough']],
+    ['Physical Activity', ['Yoga', 'Water intake', 'Sleep duration']]
   ] as const) {
-    const section = page.locator('#catalogue details').filter({ has: page.getByText(group, { exact: true }) });
-    await section.locator('summary').click();
-    for (const name of names) await section.getByRole('button', { name, exact: true }).click();
+    for (const name of names) {const section=page.locator('#catalogue details').filter({has:page.getByRole('button',{name,exact:true,includeHidden:true})});if(await section.getAttribute('open')===null)await section.locator('summary').click(); await section.getByRole('button', { name, exact: true }).click(); if (['Water intake','Walking'].includes(name)) {const setup=page.getByRole('dialog',{name,exact:true});if(name==='Water intake')await setup.getByLabel('Recording mode').selectOption('amount'); await setup.getByRole('button', { name: 'Save tracker' }).click(); await expect(setup).toHaveCount(0); } }
   }
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Today' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
@@ -50,7 +48,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(await page.locator('.tile-grid').first().evaluate((element) =>
-      getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(columns);
+      getComputedStyle(element).flexDirection)).toBe('column');
     await expect(nav).toHaveCSS('position', width < 768 ? 'fixed' : 'static');
   }
   await page.setViewportSize({ width: 390, height: 1060 });
@@ -60,7 +58,7 @@ test('captures isolated light and dark views and checks responsive layouts', asy
   });
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.screenshot({ path: output + '/today-' + scheme + '.png', animations: 'disabled' });
+    if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: output + '/today-' + scheme + '.png', animations: 'disabled' });
   }
 
   await nav.getByRole('link', { name: 'Settings' }).click();
@@ -81,6 +79,6 @@ test('captures isolated light and dark views and checks responsive layouts', asy
   await page.evaluate(() => window.scrollTo(0, 0));
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    await page.screenshot({ path: output + '/settings-' + scheme + '.png', animations: 'disabled' });
+    if (process.env.CAPTURE_REGRESSION_SCREENSHOTS) await page.screenshot({ path: output + '/settings-' + scheme + '.png', animations: 'disabled' });
   }
 });

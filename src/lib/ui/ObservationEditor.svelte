@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { locale, translate as t, formatNumber } from '$lib/i18n';
+  import { displayName } from '$lib/presentation';
   import { untrack } from 'svelte';
   import { foodFacts, ingredientOptions, isFoodTracker, isMealOrigin } from '$lib/domain/daily';
   import { defaultTrackers } from '$lib/domain/catalogue';
@@ -50,7 +52,7 @@
     const configured = tracker.kind in measures ? tracker.kind as Measure : '';
     note = source?.note ?? (value?.kind === 'text' ? value.text : '');
     measure = value?.kind === 'number' && acceptsPresence(tracker) ? (value.measure ?? configured) || 'quantity' :
-      configured || (symptom ? 'severity' : medication || isFoodTracker(tracker) ? 'quantity' : tracker.id.startsWith('lifestyle:') ? 'duration' : !tracker.id.includes(':') && tracker.unit ? 'quantity' : '');
+      configured || (tracker.id === 'sleep:nap' ? 'duration' : tracker.id === 'sleep:nighttime-urination' ? 'count' : symptom ? 'severity' : medication || isFoodTracker(tracker) ? 'quantity' : tracker.id.startsWith('lifestyle:') ? 'duration' : !tracker.id.includes(':') && tracker.unit ? 'quantity' : '');
     const compatible = value?.kind === 'number' && (acceptsPresence(tracker) || !value.measure || value.measure === configured);
     const score = measure === 'rating' || measure === 'severity';
     amount = compatible && (!score || value.unit === 'score') ? value.amount : undefined;
@@ -109,87 +111,87 @@
 </script>
 
 <form class="editor" onsubmit={submit}>
-  <h4>{medication ? (event ? 'Edit intake' : eventMode ? 'Add intake' : 'Intake details') : symptom ? 'Symptom details' : food ? 'Food details' : meal ? 'Meal details' : eventMode ? (event ? 'Edit entry' : 'Add entry') : tracker.name + ' details'}</h4>
+  <h4>{medication ? (event ? t("Edit intake", $locale) : eventMode ? t("Add intake", $locale) : t("Intake details", $locale)) : symptom ? t("Symptom details", $locale) : food ? t("Food details", $locale) : meal ? t("Meal details", $locale) : eventMode ? (event ? t("Edit entry", $locale) : t("Add entry", $locale)) : displayName(tracker, $locale) + t(" details", $locale)}</h4>
   <div class="field-grid">
     {#if food || meal}
-      <label>{food ? 'Food or ingredient' : 'Meal or ingredient name'} <input maxlength="120" bind:value={foodName} /></label>
+      <label>{food ? t("Food or ingredient", $locale) : t("Meal or ingredient name", $locale)} <input maxlength="120" bind:value={foodName} /></label>
       <details>
-        <summary>Additional food categories</summary>
+        <summary>{t("Additional food categories", $locale)}</summary>
         {#each categories.filter(({ id }) => id !== tracker.id) as category (category.id)}
-          <label class="inline-field"><input type="checkbox" value={category.id} bind:group={categoryIds} /> {category.name}</label>
+          <label class="inline-field"><input type="checkbox" value={category.id} bind:group={categoryIds} /> {displayName(category, $locale)}</label>
         {/each}
       </details>
       <details>
-        <summary>Known ingredients</summary>
+        <summary>{t("Known ingredients", $locale)}</summary>
         {#each Object.entries(foodFacts) as [key, label] (key)}
-          <label class="inline-field"><input type="checkbox" value={key} bind:group={facts} /> {label}</label>
+          <label class="inline-field"><input type="checkbox" value={key} bind:group={facts} /> {t(label, $locale)}</label>
         {/each}
       </details>
     {/if}
     {#if meal}
-      <label>Ingredient knowledge
+      <label>{t("Ingredient knowledge", $locale)}
         <select bind:value={ingredients}>
-          <option value="">Not recorded</option>
+          <option value="">{t("Not recorded", $locale)}</option>
           {#each Object.entries(ingredientOptions) as [key, label] (key)}
-            <option value={key}>{label}</option>
+            <option value={key}>{t(label, $locale)}</option>
           {/each}
         </select>
       </label>
-      <label>Meal or snack
+      <label>{t("Meal or snack", $locale)}
         <select bind:value={occasion}>
-          <option value="">Not recorded</option>
-          <option value="main">Main meal</option>
-          <option value="snack">Snack</option>
+          <option value="">{t("Not recorded", $locale)}</option>
+          <option value="main">{t("Main meal", $locale)}</option>
+          <option value="snack">{t("Snack", $locale)}</option>
         </select>
       </label>
     {/if}
     {#if food || meal}<PlantPicker bind:selected={plantIds} name={foodName} />{/if}
     {#if eventMode && medication}
-      <label>Medication or supplement name (optional) <input maxlength="120" bind:value={medicationName} /></label>
+      <label>{t("Medication or supplement name (optional)", $locale)} <input maxlength="120" bind:value={medicationName} /></label>
     {/if}
     {#if eventMode}
-      <label>Local time <input type="time" bind:value={time} /></label>
+      <label>{t("Local time", $locale)} <input type="time" bind:value={time} /></label>
     {/if}
     {#if !acceptsPresence(tracker) || source?.state === undefined || source.state === 'positive'}
       {#if tracker.kind === 'unique-items'}
-        <label>Items (comma separated) <input maxlength="500" bind:value={items} /></label>
+        <label>{t("Items (comma separated)", $locale)} <input maxlength="500" bind:value={items} /></label>
       {:else if tracker.kind !== 'notes'}
         {#if measure === 'rating' || measure === 'severity'}
           {@const levels = ratingLabels(measure === 'rating' ? tracker : { ...tracker, kind: 'severity' })}
-          <label>{measure === 'rating' ? 'Rating' : tracker.id.startsWith('menstruation:') ? 'Flow intensity' : 'Severity'}
+          <label>{measure === 'rating' ? t("Rating", $locale) : tracker.id.startsWith('menstruation:') ? t("Flow intensity", $locale) : t("Severity", $locale)}
             <select bind:value={amount}>
-              <option value={undefined}>Not recorded</option>
+              <option value={undefined}>{t("Not recorded", $locale)}</option>
               {#each levels as label, index}
-                <option value={index + 1}>{label}</option>
+                <option value={index + 1}>{tracker.id === 'menstruation:period-bleeding' && label === 'Light' && $locale === 'de' ? 'Leicht' : t(label, $locale)}</option>
               {/each}
               {#if acceptsPresence(tracker) && amount !== undefined && !levels[amount - 1]}
-                <option value={amount}>Earlier value ({amount})</option>
+                <option value={amount}>{t("Earlier value (", $locale)}{formatNumber(amount, $locale)})</option>
               {/if}
             </select>
           </label>
         {:else if measure}
           {#if ['lifestyle:walking', 'lifestyle:cycling', 'lifestyle:swimming'].includes(tracker.id)}
-            <label>Measure
+            <label>{t("Measure", $locale)}
               <select bind:value={measure} onchange={() => { amount = undefined; unit = measure === 'quantity' ? 'km' : 'min'; }}>
-                <option value="duration">Duration</option>
-                <option value="quantity">Distance</option>
+                <option value="duration">{t("Duration", $locale)}</option>
+                <option value="quantity">{t("Distance", $locale)}</option>
               </select>
             </label>
           {/if}
-          <label>{medication ? 'Dose (optional)' : measure === 'quantity' && tracker.id.startsWith('lifestyle:') ? 'Distance' : measures[measure]}
-            <input type="number" min="0" step={measure === 'count' ? '1' : 'any'} bind:value={amount} required={!acceptsPresence(tracker)} />
+          <label>{medication ? t("Dose (optional)", $locale) : measure === 'quantity' && tracker.id.startsWith('lifestyle:') ? t("Distance", $locale) : t(measures[measure], $locale)}
+            <input type="number" min={['°c','°f'].includes(unit.toLowerCase()) ? undefined : 0} step={measure === 'count' ? '1' : 'any'} bind:value={amount} required={!acceptsPresence(tracker)} />
           </label>
           {#if tracker.kind === 'presence' || tracker.kind !== 'count'}
-            <label>Unit <input maxlength="24" bind:value={unit} /></label>
+            <label>{t("Unit", $locale)} <input maxlength="24" bind:value={unit} /></label>
           {/if}
         {/if}
       {/if}
     {/if}
-    <label>Note <textarea rows="2" maxlength="2000" bind:value={note}></textarea></label>
+    <label>{t("Note", $locale)} <textarea rows="2" maxlength="2000" bind:value={note}></textarea></label>
   </div>
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<p role="alert">{t(error, $locale)}</p>{/if}
   <div class="actions">
-    <button type="submit" class="primary" disabled={saving}>{eventMode ? 'Save event' : 'Save observation'}</button>
-    <button type="button" onclick={cancel}>Cancel</button>
+    <button type="submit" class="primary" disabled={saving}>{eventMode ? t("Save event", $locale) : t("Save observation", $locale)}</button>
+    <button type="button" onclick={cancel}>{t("Cancel", $locale)}</button>
   </div>
 </form>

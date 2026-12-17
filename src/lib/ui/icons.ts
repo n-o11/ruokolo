@@ -1,3 +1,9 @@
+import WeatherSun from 'lucide-svelte/icons/sun';
+import WeatherCloud from 'lucide-svelte/icons/cloud';
+import WeatherRain from 'lucide-svelte/icons/cloud-rain';
+import WeatherSnow from 'lucide-svelte/icons/snowflake';
+import WeatherFog from 'lucide-svelte/icons/cloud-fog';
+import WorkCase from 'lucide-svelte/icons/briefcase-business';
 import Activity from 'lucide-svelte/icons/activity';
 import Apple from 'lucide-svelte/icons/apple';
 import BedDouble from 'lucide-svelte/icons/bed-double';
@@ -111,7 +117,7 @@ export {
 };
 
 export const groupIcons: Record<string, typeof Activity> = {
-  food: Apple, meals: Utensils, symptoms: HeartPulse, medication: Pill,
+  social: HeartPulse, connection: Hand, weather: WeatherCloud, sleep: BedDouble, substances: Wine, digital: BookOpen, mental: Brain, food: Apple, meals: Utensils, symptoms: HeartPulse, medication: Pill,
   lifestyle: Activity, menstruation: Droplet, abstinence: Leaf, travel: Luggage
 };
 
@@ -209,6 +215,23 @@ const trackerIcons: Record<string, typeof Activity> = {
 };
 
 export function trackerIcon(tracker: TrackerDefinition) {
+  if (tracker.goal?.source || tracker.sourceId) tracker = { ...tracker, id: tracker.goal?.source ?? tracker.sourceId! };
+  if(/food:.*(candy|liquorice)/.test(tracker.id))return Candy;
+  if(tracker.id==='food:caffeine')return Coffee;
+  if(/food:.*(juice|smoothie)/.test(tracker.id))return CupSoda;
+  if(tracker.id==='food:sweeteners')return FlaskConical;
+  if(tracker.id==='food:savoury-baked-goods')return Sandwich;
+  if(/lactose|dairy/.test(tracker.id))return Milk;
+  if(/alcohol/.test(tracker.id))return Wine;
+  if(/energy-drinks/.test(tracker.id))return Flame;
+  if(/visual-disturbances/.test(tracker.id))return Eye;
+  if(/breakouts/.test(tracker.id))return Circle;
+  if(/fatigue|sleep|nap|nighttime/.test(tracker.id))return BedDouble;
+  if(/concentrat|brain-fog|mental:|irritab/.test(tracker.id))return Brain;
+  if(tracker.groupId==='weather')return /sunny/.test(tracker.id)?WeatherSun:/rain/.test(tracker.id)?WeatherRain:/snow/.test(tracker.id)?WeatherSnow:/fog/.test(tracker.id)?WeatherFog:/wind/.test(tracker.id)?Wind:WeatherCloud;
+  if(tracker.groupId==='work'||tracker.id.startsWith('work:'))return /shift/.test(tracker.id)?Clock3:WorkCase;
+  if(tracker.groupId==='connection'||tracker.groupId==='social')return HeartPulse;
+  if(tracker.groupId==='substances')return FlaskConical;
   return trackerIcons[tracker.id] ?? groupIcons[tracker.id.split(':')[0]] ?? groupIcons[tracker.groupId] ?? Shapes;
 }
 

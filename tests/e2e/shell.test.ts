@@ -11,7 +11,7 @@ test('prerendered navigation works under the project base path at mobile width',
     await page.reload();
     await expect(nav.getByRole('link', { name: section })).toHaveAttribute('aria-current', 'page');
   }
-  await expect(nav.getByRole('link')).toHaveCount(4);
+  await expect(nav.getByRole('link')).toHaveCount(5);
   await page.getByRole('link', { name: 'Challenges', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Challenges', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
@@ -27,6 +27,6 @@ test('theme survives reload and the catalogue is discoverable', async ({ page })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('link', { name: /My trackers/ }).click();
   const catalogue = page.locator('#catalogue');
-  await catalogue.getByText('Food & drinks', { exact: true }).click();
+  await catalogue.getByText('Food & Drinks', { exact: true }).click();
   await expect(catalogue.getByRole('button', { name: 'Fruit', exact: true })).toBeVisible();
 });

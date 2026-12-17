@@ -1,3 +1,5 @@
+import { get } from 'svelte/store';
+import { weekStart } from '../i18n';
 import type { Challenge, ChallengeRules, ChallengeSource } from './challenges';
 import { shiftLocalDate, type LocalDate } from './local-date';
 import { monthAt, weekAt } from './periods';
@@ -35,19 +37,24 @@ export const templates: Template[] = [
   { id: 'cycling', section: 'Activity & lifestyle', name: 'Cycling distance', description: 'Add up distances on cycling events.', symbol: 'bicycle', rules: { kind: 'quantity', source: tracker('lifestyle:cycling'), target: 20, unit: 'km', stream: 'events', recurrence: 'week' } },
   { id: 'meditation', section: 'Activity & lifestyle', name: 'Daily meditation', description: 'Keep a running count of meditation days.', symbol: 'circle', rules: { kind: 'habit', source: tracker('lifestyle:meditation'), target: 100, recurrence: 'once' } },
   { id: 'water', section: 'Activity & lifestyle', name: 'Personal water intake target', description: 'Choose a daily amount in litres.', symbol: 'water', rules: { kind: 'minimum', source: tracker('lifestyle:water-intake'), target: 1, unit: 'L', stream: 'daily', recurrence: 'week' } },
-  { id: 'exercise', section: 'Activity & lifestyle', name: 'Daily exercise', description: 'Track days with a workout or link a different activity.', symbol: 'workout', rules: { kind: 'habit', source: tracker('lifestyle:workout'), target: 100, recurrence: 'week' } },
-  { id: 'habit', section: 'Activity & lifestyle', name: 'Custom daily habit', description: 'Use a manual habit or link a tracker you already use.', symbol: 'star', rules: { kind: 'habit', source: manual, target: 100, recurrence: 'once' } },
+  { id: 'exercise', section: 'Activity & lifestyle', name: 'Daily exercise', description: 'Track days with a workout.', symbol: 'workout', rules: { kind: 'habit', source: tracker('lifestyle:workout'), target: 100, recurrence: 'week' } },
+  { id: 'habit', section: 'Activity & lifestyle', name: 'Custom daily habit', description: 'Record a habit manually.', symbol: 'star', rules: { kind: 'habit', source: manual, target: 100, recurrence: 'once' } },
+  { id: 'screen-limit', section: 'Activity & lifestyle', name: 'Personal screen time limit', description: 'Choose your own recreational screen time limit in hours.', symbol: 'star', rules: { kind: 'limit', limitBasis: 'quantity', source: tracker('digital:recreational-screen-time'), target: 1, unit: 'h', stream: 'daily', recurrence: 'week' } },
+  { id: 'screen-free-morning', section: 'Activity & lifestyle', name: 'Screen-free mornings', description: 'First 30 minutes after waking without screens.', symbol: 'star', rules: { kind: 'habit', source: tracker('digital:screen-free-morning'), target: 100, recurrence: 'week' } },
+  { id: 'phone-free-bed', section: 'Activity & lifestyle', name: 'No phone in bed', description: 'Record days without a phone in bed.', symbol: 'star', rules: { kind: 'abstinence', source: tracker('digital:phone-in-bed'), target: 7, recurrence: 'week' } },
+  { id: 'outdoors', section: 'Activity & lifestyle', name: '30 minutes outdoors', description: 'A personal goal for time outdoors.', symbol: 'leaf', rules: { kind: 'minimum', source: tracker('lifestyle:time-outdoors'), target: 30, unit: 'min', stream: 'daily', recurrence: 'week' } },
+  { id: 'no-energy-drinks', section: 'Food & dietary patterns', name: 'No energy drinks', description: 'Record days without energy drinks.', symbol: 'water', rules: { kind: 'abstinence', source: tracker('food:energy-drinks'), target: 7, recurrence: 'week' } },
   { id: 'reading', section: 'Personal habits', name: 'Reading', description: 'Record days you spent reading.', symbol: 'book', rules: { kind: 'days', source: manual, target: 4, recurrence: 'week' } },
   { id: 'writing', section: 'Personal habits', name: 'Writing', description: 'Record days you spent writing.', symbol: 'pen', rules: { kind: 'days', source: manual, target: 3, recurrence: 'week' } },
   { id: 'custom', section: 'Personal habits', name: 'Custom challenge', description: 'Choose a rule and a progress source.', symbol: 'square', rules: { kind: 'habit', source: manual, target: 100, recurrence: 'once' } }
 ];
 
 export function templateRules(template: Template | undefined, today: LocalDate): ChallengeRules {
-  if (!template) return { ...templates.at(-1)!.rules, start: today };
+  if (!template) return { ...templates.at(-1)!.rules, weekStart: get(weekStart), start: today };
   if (template.id === 'alcohol-days') return { ...template.rules, start: today, end: shiftLocalDate(today, 13) };
   if (template.id === 'snack') return { ...template.rules, start: today, end: shiftLocalDate(today, 6) };
   const recurrence = template.rules.recurrence;
   const month = monthAt(today);
-  const start = recurrence === 'week' ? weekAt(today).start : recurrence === 'month' || template.id === 'alcohol' ? month.start : today;
-  return { ...template.rules, start, end: template.id === 'alcohol' ? month.end : undefined };
+  const start = recurrence === 'week' ? weekAt(today, 0, get(weekStart)).start : recurrence === 'month' || template.id === 'alcohol' ? month.start : today;
+  return { ...template.rules, weekStart: get(weekStart), start, end: template.id === 'alcohol' ? month.end : undefined };
 }
