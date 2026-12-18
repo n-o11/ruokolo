@@ -74,6 +74,10 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
   await expect(button('Yes: Fruit')).toBeVisible();
   await page.goto('settings/');
   await page.getByLabel('Show plant logging').check();
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {const r=indexedDB.open('eatpattern');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    try {return await new Promise<boolean>((resolve,reject)=>{const r=db.transaction('settings').objectStore('settings').get('preferences');r.onsuccess=()=>resolve(r.result?.showPlantLogging===true);r.onerror=()=>reject(r.error);});} finally {db.close();}
+  })).toBe(true);
   await page.goto('./');
   await button('Yes: Fruit').click();
   await page.keyboard.press('Tab');

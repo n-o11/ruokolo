@@ -97,8 +97,7 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await expect(goal.locator('.challenge-numbers')).toContainText('0 / 1');
   await expect(goal.locator('.challenge-numbers')).toContainText('Insufficient data');
   await navigate(page, 'Today');
-  await expect(page.locator('main h1')).toHaveText(/Welcome to Ruokolo|Today/);
-  if(await page.getByRole('button', { name: 'Get started' }).count()) await page.getByRole('button', { name: 'Get started' }).click();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
   const shortcut = page.getByRole('region', { name: 'Daily challenges' });
   await shortcut.getByRole('button', { name: 'Record progress: Morning pages' }).click();
   await expect(shortcut.getByRole('button', { name: 'Undo progress: Morning pages' })).toBeVisible();
