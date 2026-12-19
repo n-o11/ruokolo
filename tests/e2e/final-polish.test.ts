@@ -60,8 +60,12 @@ for (const scheme of ['light', 'dark'] as const) {
 test('confirms linked tracker activation only on save and reverses the alcohol-free entry', async ({ page }) => {
   await page.goto('challenges/');
   const create = async () => {
-    await button(page, 'New challenge').click();
-    await page.getByRole('button', { name: /^Alcohol-free days/ }).click();
+    const picker = page.getByRole('dialog', { name: 'New challenge', exact: true });
+    await expect(async () => {
+      if (!await picker.isVisible()) await button(page, 'New challenge').click();
+      await expect(picker.getByRole('button', { name: /^Alcohol-free days/ })).toBeVisible();
+    }).toPass({ timeout: 15_000 });
+    await picker.getByRole('button', { name: /^Alcohol-free days/ }).click();
     await expect(page.getByText('Starting this challenge also enables its required journal tracker.', { exact: true })).toBeVisible();
   };
   await create();

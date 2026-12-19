@@ -104,14 +104,30 @@ test('AA text contrast across palettes, themes and control states', async ({ pag
       const heading = getComputedStyle(document.querySelector('.group-toggle')!);
       const label = getComputedStyle(document.querySelector('.log-group .tracker-copy strong')!);
       const plants = document.querySelector('.plant-launch')!;
+      const style = getComputedStyle(plants);
+      const bounds = [...plants.children].map(element => element.getBoundingClientRect())
+        .filter(bounds => bounds.height > 0).sort((a, b) => a.top - b.top);
+      const rows: { top: number; bottom: number }[] = [];
+      for (const child of bounds) {
+        const row = rows.at(-1);
+        if (row && child.top < row.bottom - 1) row.bottom = Math.max(row.bottom, child.bottom);
+        else rows.push({ top: child.top, bottom: child.bottom });
+      }
+      // The approved flex layout can wrap to two rows with Linux fonts.
+      // Bound its height by the actual rows and theme spacing, not one font's pixel total.
+      const contentHeight = rows.reduce((sum, row) => sum + row.bottom - row.top, 0);
+      const spacing = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) +
+        parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth) +
+        Math.max(0, rows.length - 1) * parseFloat(style.rowGap);
       return {
         legible: parseFloat(heading.fontSize) >= 14,
         heavier: Number(heading.fontWeight) > Number(label.fontWeight),
-        compact: plants.getBoundingClientRect().height <= 80,
+        compact: rows.length <= 2 && plants.getBoundingClientRect().height <= contentHeight + spacing + 1,
+        touchTargets: [...plants.querySelectorAll('button')].every(button => button.getBoundingClientRect().height >= 43.999),
         fits: plants.scrollWidth <= plants.clientWidth
       };
     });
-    expect(dimensions).toEqual({ legible: true, heavier: true, compact: true, fits: true });
+    expect(dimensions).toEqual({ legible: true, heavier: true, compact: true, touchTargets: true, fits: true });
     await checkContrast(page, 'journal groups and plant entry at ' + width);
   }
   await page.goto('settings/');
