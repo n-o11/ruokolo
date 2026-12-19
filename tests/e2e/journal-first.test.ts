@@ -54,12 +54,14 @@ test('a linked custom habit has one shared journal answer, including in Patterns
   await button(page, 'Save challenge').tap();
   await expect(tile(page, 'Morning walk')).toBeVisible();
   await nav(page, 'Today');
-  await expect(tile(page, 'Walking')).toContainText('Morning walk');
+  await expect(tile(page, 'Walking')).not.toContainText('Morning walk');
   await expect(tile(page, 'Morning walk')).toHaveCount(0);
   await button(page, 'Yes: Walking').tap();
-  await expect(tile(page, 'Walking')).toContainText('1 day completed');
+  await expect(tile(page, 'Walking')).toHaveAttribute('data-observation', 'positive');
+  await expect(page.locator('.linked-progress')).toHaveCount(0);
   await button(page, 'No: Fruit').tap();
   await nav(page, 'Challenges');
+  await expect(tile(page, 'Morning walk')).toContainText('1 day completed');
   await expect(button(page, 'Yes: Walking')).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('link', { name: 'Explore patterns in Insights' }).click();
   await combo(page, 'Compare').selectOption('lifestyle:walking');
@@ -68,7 +70,9 @@ test('a linked custom habit has one shared journal answer, including in Patterns
   await expect(page.locator('.pattern-percent')).toHaveCount(0);
   await nav(page, 'Today');
   await button(page, 'Yes: Walking').tap();
-  await expect(tile(page, 'Walking')).toContainText('0 days completed');
+  await expect(tile(page, 'Walking')).toHaveAttribute('data-observation', 'missing');
+  await nav(page, 'Challenges');
+  await expect(tile(page, 'Morning walk')).toContainText('0 days completed');
 });
 
 test('seven travel choices are opt-in, independent and comparable across dates and periods', async ({ page }) => {
@@ -118,12 +122,18 @@ test('an abstinence challenge credits only explicit absence and restores it on U
   await page.getByRole('button', { name: /^Alcohol-free days/ }).tap();
   await button(page, 'Start challenge').tap();
   await expect(tile(page, 'Alcohol-free days')).toBeVisible();
+  await expect(tile(page, 'Alcohol-free days').locator('.challenge-numbers')).toContainText('0 / 14');
   await nav(page, 'Today');
-  await expect(tile(page, 'Alcohol')).toContainText('0 of 14');
+  await expect(tile(page, 'Alcohol')).toHaveAttribute('data-observation', 'missing');
   await button(page, 'No: Alcohol').tap();
-  await expect(tile(page, 'Alcohol')).toContainText('1 of 14');
+  await expect(tile(page, 'Alcohol')).toHaveAttribute('data-observation', 'negative');
+  await nav(page, 'Challenges');
+  await expect(tile(page, 'Alcohol-free days').locator('.challenge-numbers')).toContainText('1 / 14');
+  await nav(page, 'Today');
   await button(page, 'Yes: Alcohol').tap();
-  await expect(tile(page, 'Alcohol')).toContainText('0 of 14');
+  await expect(tile(page, 'Alcohol')).toHaveAttribute('data-observation', 'positive');
   await button(page, 'Undo').tap();
-  await expect(tile(page, 'Alcohol')).toContainText('1 of 14');
+  await expect(tile(page, 'Alcohol')).toHaveAttribute('data-observation', 'negative');
+  await nav(page, 'Challenges');
+  await expect(tile(page, 'Alcohol-free days').locator('.challenge-numbers')).toContainText('1 / 14');
 });

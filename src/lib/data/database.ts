@@ -1,3 +1,4 @@
+import {repairWellbeingDefaults} from './wellbeing-defaults';
 import { upgradeEnergy, upgradeStress } from '../domain/upgrades';
 import Dexie, { type EntityTable } from 'dexie';
 import type { LocalDate } from '../domain/local-date';
@@ -9,7 +10,10 @@ import type { Plant, PlantAlias } from '../domain/plants';
 
 export type Theme = 'system' | 'light' | 'dark';
 
+import type {GardenState} from '../garden/config';
 export interface Preferences {
+  gardenEnabled?: boolean;
+  garden?: GardenState;
   id: 'preferences';
   theme: Theme;
   weekStart?: 0 | 5 | 6;
@@ -17,6 +21,8 @@ export interface Preferences {
   language?: 'en' | 'de';
   iconStyle?: 'line' | 'emoji' | 'none';
   onboardingComplete?: boolean;
+  wellbeingDefaultsInitialized?: boolean;
+  disabledDefaultTrackerIds?: string[];
   advancedControls?: boolean;
   showPlantLogging?: boolean;
   lastBackupAt?: string;
@@ -68,6 +74,7 @@ export class EatPatternDatabase extends Dexie {
       upgradeStress(data);
       for (const name of names) await transaction.table(name).bulkPut(data[name]);
     });
+    this.on('ready',()=>repairWellbeingDefaults(this),true);
     this.on('populate', (transaction) =>
       transaction.table<TrackerDefinition>('trackers').bulkAdd(defaultTrackers)
     );

@@ -39,6 +39,10 @@
 body { margin: 0; }
 a { color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+main:has(.garden-heading) progress { appearance:none; height:8px; border:1px solid var(--field-line); border-radius:4px; background:var(--surface-muted); overflow:hidden; }
+main:has(.garden-heading) progress::-webkit-progress-bar { background:var(--surface-muted); }
+main:has(.garden-heading) progress::-webkit-progress-value { background:var(--accent); }
+main:has(.garden-heading) progress::-moz-progress-bar { background:var(--accent); }
 .skip { position: absolute; z-index: 3; inset: .5rem auto auto 1rem; padding: .5rem; background: var(--surface); }
 .skip:not(:focus) { clip-path: inset(50%); }
 .shell { padding: .35rem max(1rem,env(safe-area-inset-left)); border-bottom: 1px solid var(--line); }

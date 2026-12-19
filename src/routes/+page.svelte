@@ -1,12 +1,16 @@
 <script lang="ts">
+ import {resolve} from '$app/paths';
+  import {readGarden} from '$lib/garden/store';
+  import {gardenAvailability} from '$lib/garden/availability';
  import { groupedChildren, groupedParent, groupedObservation } from "$lib/domain/grouped-input";
-  import { locale, translate as t, formatNumber } from '$lib/i18n';
+  import { locale, translate as t } from '$lib/i18n';
   import { isPhysicalSymptom } from '$lib/domain/acceptance-catalogue';
   import { displayName } from '$lib/presentation';
   import { formatDate } from '$lib/domain/periods';
   import { daySwipe } from '$lib/ui/day-swipe';
   import { Ellipsis, Leaf, Plus } from '$lib/ui/icons';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { page } from '$app/state';
   import { afterNavigate, replaceState } from '$app/navigation';
   import { journalFragment, readJournalFragment } from '$lib/domain/journal-navigation';
   import { liveQuery } from 'dexie';
@@ -22,7 +26,6 @@
   import type { TrackerDefinition } from '$lib/domain/trackers';
   import TrackerLog from '$lib/ui/TrackerLog.svelte';
   import DayNotes from '$lib/ui/DayNotes.svelte';
-  import TodayChallenges from '$lib/ui/TodayChallenges.svelte';
   import Onboarding from '$lib/ui/Onboarding.svelte';
   import AddTrackers from '$lib/ui/AddTrackers.svelte';
   import WeekStrip from '$lib/ui/WeekStrip.svelte';
@@ -33,7 +36,15 @@
   let date = $state<LocalDate>();
   let today = $state<LocalDate>();
   let config = $state<Awaited<ReturnType<typeof readConfiguration>>>();
+  let gardenNotification = $state(false);
+  $effect(()=>{
+    if(!config?.gardenEnabled){gardenNotification=false;return;}
+    const subscription=liveQuery(readGarden).subscribe(progress=>{gardenNotification=gardenAvailability(progress.state).unseen.length>0;});
+    return ()=>subscription.unsubscribe();
+  });
   let snapshot = $state<{ date: LocalDate; day: DaySnapshot }>();
+  type GardenReturn = { date: LocalDate; top: number; windowTop: number };
+  let gardenReturn = $state<GardenReturn>();
   let error = $state('');
   let dayError = $state('');
   let announcement = $state('');
@@ -56,13 +67,10 @@
     !config?.groups.some((group) => (group.collapsed || !trackerGroups.some(({ id }) => id === group.id)) && active.some(({ groupId }) => groupId === group.id)));
   let linkedDate = $derived(navigation.get('date'));
   let linkedTracker = $derived(date === linkedDate ? navigation.get('tracker') : null);
-  let historical = $derived(date && (date !== today || linkedDate === date) ? config?.trackers.filter((tracker) =>
+  let historical = $derived(date ? config?.trackers.filter((tracker) =>
     tracker.id !== plantLogTrackerId && !groupedChildren.has(tracker.id) &&
-    (!tracker.enabled || tracker.archived) && (tracker.id === linkedTracker || (tracker.id === 'lifestyle:water-intake' && day?.details?.waterEnough !== undefined) || day?.observations.some((record) => record.trackerId === tracker.id || groupedParent(record.trackerId)===tracker.id) ||
+    (!tracker.enabled || tracker.archived) && ((tracker.id === 'lifestyle:water-intake' && day?.details?.waterEnough !== undefined) || day?.observations.some((record) => record.trackerId === tracker.id || groupedParent(record.trackerId)===tracker.id) ||
       day?.events.some((record) => record.trackerId === tracker.id || record.food?.categoryIds?.includes(tracker.id)))) ?? [] : []);
-  // A challenge can use a disabled tracker without changing the saved tracker selection.
-  let challengeTrackers = $derived(config?.trackers.filter(tracker => !tracker.enabled && !tracker.archived &&
-    !historical.some(item => item.id === tracker.id) && challenges.some(row => row.trackerId === tracker.id)) ?? []);
   let symptomTrackers = $derived(active.filter(t => t.kind === 'presence' && isPhysicalSymptom(t)));
   let symptomIds = $derived(new Set(config?.trackers.filter(isPhysicalSymptom).map(t => t.id)));
   let reportedSymptoms = $derived(day && [...day.observations, ...day.events].some(row => symptomIds.has(row.trackerId) && row.state === 'positive'));
@@ -104,6 +112,15 @@
     browserHash = window.location.hash;
   }
 
+  function rememberGardenReturn() {
+    if (date && today) {
+      replaceState(date === today ? location.pathname : journalFragment(date), {
+        gardenReturn: { date, top: document.querySelector('main')?.scrollTop ?? 0, windowTop: window.scrollY }
+      });
+      updateHash();
+    }
+  }
+
   afterNavigate(updateHash);
 
   onMount(() => {
@@ -112,6 +129,7 @@
     window.addEventListener('popstate', updateHash);
     today = toLocalDate();
     date = today;
+    gardenReturn = (page.state as { gardenReturn?: GardenReturn }).gardenReturn;
     const subscription = liveQuery(readConfiguration).subscribe({
       next: (value) => { config = value; },
       error: () => { error = 'Tracker settings could not be loaded.'; }
@@ -152,6 +170,16 @@
       error: () => { dayError = 'This day could not be loaded.'; }
     });
     return () => subscription.unsubscribe();
+  });
+
+  $effect(() => {
+    if (!gardenReturn || !config || !day || date !== gardenReturn.date) return;
+    const saved = gardenReturn;
+    gardenReturn = undefined;
+    void tick().then(() => {
+      document.querySelector('main')?.scrollTo({ top: saved.top, behavior: 'instant' });
+      window.scrollTo({ top: saved.windowTop, behavior: 'instant' });
+    });
   });
 
   async function mutate(action: () => Promise<Undo>, message: string) {
@@ -215,7 +243,7 @@
   }
 </script>
 
-<svelte:head><title>{t("Today · Ruokolo", $locale)}</title></svelte:head>
+<svelte:head><title>{config?.onboardingComplete?t("Today · Ruokolo", $locale):$locale==='de'?'Ruokolo – Dein persönliches Tagebuch für dein Wohlbefinden':'Ruokolo – Your personal wellbeing journal'}</title></svelte:head>
 {#if error}<p role="alert">{t(error, $locale)}</p>{/if}
 {#if dayError}<p role="alert">{t(dayError,$locale)}</p>{/if}
 {#if config && !config.onboardingComplete && !active.length && !linkedDate}
@@ -227,6 +255,7 @@
   {#if date && today && date !== today}
     <button class="text-button" disabled={editingNote} onclick={() => choose(today!)}>{t("Today", $locale)}</button>
   {/if}
+  {#if config?.gardenEnabled}<a class="button garden-entry" href={resolve('/garden')} onclick={rememberGardenReturn} aria-label={t('My garden',$locale)} aria-describedby={gardenNotification?'garden-availability-notice':undefined}><Leaf size={19}/><span>{t("My garden",$locale)}</span>{#if gardenNotification}<span class="garden-notification" aria-hidden="true"></span><span id="garden-availability-notice" class="sr-only">{t('A new companion is ready to join your garden.',$locale)}</span>{/if}</a>{/if}
   <button class="icon-button" aria-label={t("Day options", $locale)} aria-expanded={more} onclick={() => { more = !more; }}><Ellipsis /></button>
 </div>
 {#if date && today}
@@ -253,7 +282,7 @@
 {/if}
 
 {#if config && date && day}
-  {#if !active.length && !historical.length && !config.showPlantLogging && !plantChallenge && !challenges.length && !plantRecords.length}
+  {#if !active.length && !historical.length && !config.showPlantLogging && !plantChallenge && !plantRecords.length}
     <section class="panel">
       <h2>{t("No trackers enabled", $locale)}</h2>
       <p>{t("Add trackers or leave a day note.", $locale)}</p>
@@ -285,17 +314,16 @@
     </section>
     <div class="section-heading journal-heading">{#if active.some(t=>sectionRank(t.groupId)===0 && !['symptoms','mental','menstruation'].includes(t.groupId))}<h2>{t("Lifestyle", $locale)}</h2>{/if}{#if !more}<button class="text-button" onclick={() => { addingTrackers = true; }}><Plus size={16}/> {t("Add tracker", $locale)}</button>{/if}</div>
     {#each todayGroups as group, groupIndex (group.id)}
-      {#if sectionRank(group.id)>0 && (groupIndex===0 || sectionRank(todayGroups[groupIndex-1].id)!==sectionRank(group.id)) && active.some(t=>sectionRank(t.groupId)===sectionRank(group.id))}<h2>{t('Abstinence',$locale)}</h2>{/if}
       {@const trackers = active.filter(t => t.groupId === group.id && !['symptoms','mental','menstruation'].includes(t.groupId) && !t.id.startsWith('symptoms:') && !['lifestyle:mood', 'lifestyle:energy-level', 'lifestyle:stress-level'].includes(t.id)).sort(sortTrackers)}
       {#if trackers.length}
         <section class="log-group">
-          {#if lifestyleGroupCount > 1 || config.advancedControls || group.collapsed !== undefined || !trackerGroups.some(item => item.id === group.id)}<h3><button class="group-toggle" aria-expanded={!group.collapsed} onclick={() => toggleGroup(group)}>{(group.id === 'meals' && group.name === 'Meal origin & ingredient knowledge' ? t('Meal origin', $locale) : displayName(group, $locale))}{#if group.collapsed}<ChevronRight size={17}/>{:else}<ChevronDown size={17}/>{/if}</button></h3>{/if}
+          {#if group.id==='abstinence' || lifestyleGroupCount > 1 || config.advancedControls || group.collapsed !== undefined || !trackerGroups.some(item => item.id === group.id)}<h3><button class="group-toggle" aria-expanded={!group.collapsed} onclick={() => toggleGroup(group)}>{(group.id === 'meals' && group.name === 'Meal origin & ingredient knowledge' ? t('Meal origin', $locale) : displayName(group, $locale))}{#if group.collapsed}<ChevronRight size={17}/>{:else}<ChevronDown size={17}/>{/if}</button></h3>{/if}
 
           <div class="tile-grid" hidden={group.collapsed}>{#each trackers as tracker (tracker.id)}{@render tile(tracker, date, day)}{/each}</div>
         </section>
       {/if}
     {/each}
-    {#if (config.showPlantLogging || plantRecords.length) && !plantChallenge}
+    {#if config.showPlantLogging || plantRecords.length || plantChallenge}
       <section class="plant-launch" aria-label={t("Plant logging", $locale)}>
         <div class="plant-summary">
           <h2><Leaf size={19} />{t("Plants", $locale)}</h2>
@@ -310,27 +338,12 @@
       </section>
     {/if}
     {#if historical.length}
-      <section class="log-group">
-        <h2>{t("Historical trackers", $locale)}</h2>
+      <details class="log-group historical-trackers" open={historical.some(tracker => tracker.id === linkedTracker)}>
+        <summary>{t("Historical trackers", $locale)} ({historical.length})</summary><p>{t("This day has entries for trackers you no longer use.",$locale)}</p>
         <div class="tile-grid">
           {#each historical as tracker (tracker.id)}{@render tile(tracker, date, day)}{/each}
         </div>
-      </section>
-    {/if}
-    {#if challengeTrackers.length}
-      <section class="log-group">
-        <h2>{t("Challenge check-ins", $locale)}</h2>
-        <div class="tile-grid">
-          {#each challengeTrackers as tracker (tracker.id)}{@render tile(tracker, date, day)}{/each}
-        </div>
-      </section>
-    {/if}
-    {#if plantChallenge}
-      <section class="plant-launch" aria-label={t("Plant challenge", $locale)}><div><h2>{t("Challenges", $locale)}</h2><strong>{displayName(plantChallenge, $locale)}</strong><p>{formatNumber(plantChallenge.total, $locale)} / {formatNumber(plantChallenge.target, $locale)}</p>{#each config.trackers.filter(t => t.id === plantLogTrackerId && plantRecords.length) as tracker}{@render tile(tracker, date, day)}{/each}</div><button class="primary" onclick={() => { loggingPlants = true; }}>{t("Add plants", $locale)}</button></section>
-    {/if}
-    {#if today}
-      <TodayChallenges {date} {today} {mutate} advanced={config.advancedControls}
-        rows={challenges.filter(row => row.period.rules.source.kind !== 'plants')} />
+      </details>
     {/if}
     {#if loggingPlants && today}
       <Sheet title={t("Add plants", $locale)} done close={() => { loggingPlants = false; }}>
@@ -347,7 +360,6 @@
 {#snippet tile(tracker: TrackerDefinition, selected: LocalDate, snapshot: DaySnapshot)}
   <TrackerLog {tracker} date={selected} waterEnough={snapshot.details?.waterEnough} advanced={config?.advancedControls}
     iconStyle={config?.iconStyle} initialOpen={tracker.id === linkedTracker}
-    progress={challenges.filter(row => row.trackerId === tracker.id)}
     observation={groupedObservation(tracker.id,selected,[...snapshot.observations,...snapshot.events.filter(r=>groupedParent(r.trackerId)===tracker.id)])}
     events={snapshot.events.filter(({ trackerId }) => trackerId === tracker.id)}
     selections={[...snapshot.observations,...snapshot.events]}

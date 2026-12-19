@@ -1,6 +1,7 @@
 <script lang="ts">
   import {ratingText} from '$lib/domain/tracker-input';
   import TrackerGlyph from '$lib/ui/TrackerGlyph.svelte';
+  import TrackerDetailName from '$lib/ui/TrackerDetailName.svelte';
   import { locale, translate as t } from '$lib/i18n';
   import { displayName } from '$lib/presentation';
   import { insightSummary, insightCoverage } from '$lib/domain/insight-presentation';
@@ -19,8 +20,8 @@
 </script>
 
 <article class="insight-tile" aria-label={displayName(tracker, $locale)}>
-  <button class="insight-open" type="button" aria-label={t("Open statistics for ", $locale) + displayName(tracker, $locale)} onclick={open}></button>
-  <h3><TrackerGlyph {tracker} size={17} /> {displayName(tracker, $locale)}{#if tracker.archived}<small>{t("Archived", $locale)}</small>{/if}</h3>
+  <button class="insight-open" type="button" aria-label={t("Open statistics for ", $locale) + displayName(tracker, $locale)} aria-haspopup="dialog" onclick={open}></button>
+  <h3><TrackerGlyph {tracker} size={17} /> <TrackerDetailName name={displayName(tracker, $locale)} />{#if tracker.archived}<small>{t("Archived", $locale)}</small>{/if}</h3>
   <div class="insight-stat">
     {#if tracker.kind === 'presence' && answered}
       <strong>{stats.positive} {t("of", $locale)} {answered} {answered === 1 ? t("day", $locale) : t("days", $locale)}</strong>

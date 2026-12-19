@@ -1,3 +1,4 @@
+import {repairWellbeingDefaults} from '../../src/lib/data/wellbeing-defaults';
 import 'fake-indexeddb/auto';
 import { expect, it } from 'vitest';
 import { db } from '../../src/lib/data/database';
@@ -50,6 +51,7 @@ it('round trips custom fungi, aliases, favourites and product entries without do
   await logPlants(end, [custom, 'plant:shiitake']);
   const batch = await db.logEntries.where('date').equals(end).filter(item => item.plantIds?.includes(custom) ?? false).first();
   await expect(logPlants(end, ['plant:soy'], batch!.id)).rejects.toThrow(/Already logged/);
+  await repairWellbeingDefaults(db);
   const backup = JSON.parse(JSON.stringify(await collectBackup()));
   validateBackup(backup);
   await restoreBackup(backup);

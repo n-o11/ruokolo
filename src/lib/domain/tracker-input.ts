@@ -22,7 +22,7 @@ export function ratingText(tracker: TrackerDefinition, label: string, language: 
 }
 
 export function acceptsPresence(tracker: TrackerDefinition) {
-  return tracker.kind === 'presence';
+  return tracker.kind === 'presence' || tracker.id === 'lifestyle:time-outdoors';
 }
 
 export function measurementUnit(tracker: TrackerDefinition) {
@@ -72,6 +72,7 @@ export function recordedLabel(tracker: TrackerDefinition, observation?: Observat
 }
 
 export function needsValue(tracker: TrackerDefinition, observation?: Observation) {
+  if(observation?.state==='positive' && observation.noteOnly)return false;
   return !acceptsPresence(tracker) && (observation?.state === 'negative' ||
     (observation?.state === 'positive' && recordedLabel(tracker, observation) === undefined));
 }

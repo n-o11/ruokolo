@@ -1,3 +1,4 @@
+import {repairWellbeingDefaults} from './wellbeing-defaults';
 import { upgradeEnergy, upgradeStress } from '../domain/upgrades';
 import packageInfo from '../../../package.json';
 import { backupTables, validateBackup, type Backup, type BackupData } from '../domain/backup';
@@ -32,6 +33,7 @@ export async function restoreBackup(candidate: unknown, database: EatPatternData
       await table.bulkAdd(data[name]);
     }
     if (simpleWater !== undefined) await database.trackers.update('lifestyle:water-intake', { simpleWater });
+    await repairWellbeingDefaults(database);
   });
 }
 

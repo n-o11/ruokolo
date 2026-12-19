@@ -1,4 +1,4 @@
-import { bundledPlants, plantLogTrackerId, lookupKey, plantKey, searchPlants, type PlantCategory } from '../domain/plants';
+import { bundledPlants, plantLogTrackerId, plantLogTracker, lookupKey, plantKey, searchPlants, type PlantCategory } from '../domain/plants';
 import { defaultTrackers } from '../domain/catalogue';
 import type { LocalDate } from '../domain/local-date';
 import { db } from './database';
@@ -15,8 +15,7 @@ export function logPlants(date: LocalDate, plantIds: string[], entryId?: string,
     const plants = [...bundledPlants, ...await db.plants.toArray()].filter(({ id }) => ids.includes(id));
     if (!ids.length || plants.length !== ids.length) throw new Error('Choose plants from the list.');
     if (!await db.trackers.get(plantLogTrackerId)) {
-      await db.trackers.add({ id: plantLogTrackerId, name: 'Plants logged', groupId: 'food', kind: 'presence',
-        enabled: false, pinned: false, archived: true, order: 999 });
+      await db.trackers.add({...plantLogTracker});
     }
 
     const records = await db.logEntries.where('[trackerId+date]').equals([plantLogTrackerId, date]).toArray();

@@ -1,5 +1,5 @@
 <script lang="ts">
- import { convertUnit } from '$lib/domain/units';
+ import { convertUnit, unitDefinitions } from '$lib/domain/units';
   import { locale, translate as t } from '$lib/i18n';
   import { displayName } from '$lib/presentation';
   import { untrack } from 'svelte';
@@ -29,6 +29,8 @@
   let fixed = $derived(inputLocked || predefined || Boolean(tracker?.goal));
   let score = $derived(kind === 'rating' || kind === 'severity');
   let repeatable = $derived(['presence', 'count', 'quantity', 'duration'].includes(kind));
+  let compatibleUnits=$derived(unit.trim()?Object.keys(unitDefinitions).filter(candidate=>convertUnit(1,unit,candidate)!==undefined):[]);
+  let hasUnit=$derived(['quantity','duration','count'].includes(kind));
   let displayUnit = $state('');
   let emoji = $state('');
   let color = $state('#51755b');
@@ -59,15 +61,15 @@
       return;
     }
     const baseUnit = predefined ? tracker?.unit : unit;
-    if(displayUnit && baseUnit && convertUnit(1,baseUnit,displayUnit)===undefined) {error=t('Choose a compatible display unit.', $locale);return;}
+    if(hasUnit && (displayUnit!==tracker?.displayUnit || baseUnit!==tracker?.unit) && displayUnit && baseUnit && convertUnit(1,baseUnit,displayUnit)===undefined) {error=t('Choose a compatible display unit.', $locale);return;}
     saving = true;
     try {
       await save({
         id: tracker?.id ?? crypto.randomUUID(),
-        name: tracker && name.trim() === displayName(tracker, $locale) ? tracker.name : name.trim(), groupId, kind, displayUnit: displayUnit || undefined, emoji: emoji.trim() || undefined, goal: tracker?.goal, sourceId: tracker?.sourceId,
+        name: tracker && name.trim() === displayName(tracker, $locale) ? tracker.name : name.trim(), groupId, kind, displayUnit: hasUnit ? displayUnit || undefined : undefined, emoji: emoji.trim() || undefined, goal: tracker?.goal, sourceId: tracker?.sourceId,
         mode: fixed ? tracker?.mode : repeatable ? mode : 'daily',
         ...(simpleWater ? { simpleWater } : {}),
-        unit: predefined ? tracker?.unit : unit.trim() || undefined,
+        unit: hasUnit ? (predefined ? tracker?.unit : unit.trim() || undefined) : undefined,
         labels: fixed ? tracker?.labels : score && entries.length ? entries : undefined,
         color: useColor ? color : undefined,
         order: tracker?.groupId === groupId ? tracker.order : Number.MAX_SAFE_INTEGER,
@@ -83,7 +85,7 @@
 
 <form class="editor tracker-editor" onsubmit={submit}>
   <div class="field-grid">
-    <label>{t("Display unit", $locale)}<input bind:value={displayUnit} placeholder="ml, L, US fl oz, km, mi, cm, in, g, kg, oz, lb, °C, °F" /></label>
+    {#if hasUnit}<label>{t("Display unit", $locale)}<select aria-label={t("Display unit",$locale)} bind:value={displayUnit}><option value="">{t("Default unit",$locale)}</option>{#each [...new Set([unit,...compatibleUnits,displayUnit].filter(Boolean))] as option}<option value={option}>{option}</option>{/each}</select></label>{/if}
     <label>{t("Custom emoji", $locale)} <input maxlength="16" bind:value={emoji} /></label>
     <label>{t("Name", $locale)} <input required maxlength="80" bind:value={name} /></label>
     <label>{t("Group", $locale)}
@@ -112,7 +114,7 @@
     {#if score}
       <label>{t("Scale labels (one per line)", $locale)} <textarea rows="4" maxlength="400" bind:value={labels} disabled={fixed}
         placeholder={kind === 'severity' ? t("Mild, Moderate, Severe", $locale) : t("Leave blank to use the default five levels", $locale)}></textarea></label>
-    {:else if ['duration', 'quantity', 'count', 'presence'].includes(kind)}
+    {:else if hasUnit}
       <label>{t("Default unit", $locale)} <input maxlength="24" placeholder={t("e.g. minutes", $locale)} bind:value={unit} disabled={predefined} /></label>
       {#if inputLocked && !predefined}<p class="log-detail">{t("The default unit applies to new entries. Saved values keep their units.", $locale)}</p>{/if}
     {/if}

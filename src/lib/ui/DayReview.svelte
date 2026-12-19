@@ -39,7 +39,7 @@
         {#if rows.length}<h3>{t(section, $locale)}</h3>
         <ul class="plain-list">
         {#each rows as tracker}
-          {#each day.observations.filter(r => r.trackerId === tracker.id) as row}<li><strong>{displayName(tracker, $locale)}</strong> {(tracker.kind === 'notes' || tracker.kind === 'unique-items' ? recordedLabel(tracker, row) : t(recordedLabel(tracker, row) || '', $locale)) || t(observationLabels[row.state], $locale)}{#if row.note}<p>{row.note}</p>{/if}</li>{/each}
+          {#each day.observations.filter(r => r.trackerId === tracker.id) as row}<li><strong>{displayName(tracker, $locale)}</strong> {(tracker.kind === 'notes' || tracker.kind === 'unique-items' ? recordedLabel(tracker, row) : t(recordedLabel(tracker, row) || '', $locale)) || t(row.state==='positive'&&row.noteOnly?'Not recorded':observationLabels[row.state], $locale)}{#if row.note}<p>{row.note}</p>{/if}</li>{/each}
           {#each day.events.filter(r => r.trackerId === tracker.id) as row}
             <li><strong>{displayName(tracker, $locale)}</strong> {row.localTime || ''} {row.food?.name || row.medicationName || ''} {(tracker.kind === 'notes' || tracker.kind === 'unique-items' ? recordedLabel(tracker, row) : t(recordedLabel(tracker, row) || '', $locale)) || t(observationLabels[row.state], $locale)}
               {#if row.food?.categoryIds?.length}<p>{row.food.categoryIds.map(id => displayName(trackers.find(t => t.id === id), $locale) ?? id).join(', ')}</p>{/if}

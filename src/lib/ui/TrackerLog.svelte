@@ -1,23 +1,25 @@
 <script lang="ts">
+ import {resolve} from '$app/paths';
+ import {journalFragment} from '$lib/domain/journal-navigation';
+ import {groupedParent} from '$lib/domain/grouped-input';
  import GroupedInput from "./GroupedInput.svelte";
  import { groupedInputs } from "$lib/domain/grouped-input";
  import {trackerExplanation} from '$lib/domain/explanations';
  import Evidence from './Evidence.svelte';
+ import TrackerDetailName from './TrackerDetailName.svelte';
  import WaterSetup from './WaterSetup.svelte';
  import { defaultTrackers } from '$lib/domain/catalogue';
  import { convertUnit } from '$lib/domain/units';
  let changingTarget = $state(false);
   import TrackerGlyph from './TrackerGlyph.svelte';
   import { locale, translate as t, formatNumber } from '$lib/i18n';
-  import { displayName } from '$lib/presentation';
+  import { displayName, groupedOptionLabel } from '$lib/presentation';
   import { untrack } from 'svelte';
   import { plantLogTrackerId } from '$lib/domain/plants';
-  import { completedDays, ongoingDaily } from '$lib/domain/challenges';
-  import type { DayChallenge } from '$lib/data/challenges';
   import type { LocalDate } from '$lib/domain/local-date';
   import { allowsEvents, ingredientOptions, isFoodTracker, type assessAbstinence } from '$lib/domain/daily';
   import { observationLabels, observationState, type DailyObservation, type LogEntry, type Observation, type TrackerDefinition } from '$lib/domain/trackers';
-  import { answerPresence, changeEvent, changeObservation, ReviewEntry, updateObservation, type Undo } from '$lib/data/logging';
+  import { answerRating, answerPresence, changeEvent, changeObservation, ReviewEntry, updateObservation, type Undo } from '$lib/data/logging';
   import QuickPlantLog from './QuickPlantLog.svelte';
   import ObservationEditor from './ObservationEditor.svelte';
   import Sheet from './Sheet.svelte';
@@ -25,14 +27,13 @@
   import { ratingLabels, acceptsPresence, needsValue, numericInput, recordedLabel } from '$lib/domain/tracker-input';
   import AnswerPair from './AnswerPair.svelte';
   import { formatDate } from '$lib/domain/periods';
-  import { Flag, Minus, Plus } from './icons';
+  import { Minus, Plus } from './icons';
   import { stateIcons } from './icons';
 
-  let { selections = [], tracker, date, waterEnough, observation, events, linkedEvents, assessment, sourceNames, progress = [], mutate, undo, undoLast, advanced = false, iconStyle = 'line', initialOpen = false }: {
+  let { selections = [], tracker, date, waterEnough, observation, events, linkedEvents, assessment, sourceNames, mutate, undo, undoLast, advanced = false, iconStyle = 'line', initialOpen = false }: {
     selections?: DailyObservation[];
     tracker: TrackerDefinition;
     iconStyle?: 'line' | 'emoji' | 'none';
-    progress?: DayChallenge[];
     date: LocalDate;
     waterEnough?: boolean;
     observation?: DailyObservation;
@@ -49,17 +50,17 @@
 
   const stateId = $props.id();
   let selectionOnly=$derived(['weather:daily','work:daily'].includes(tracker.id));
-  let selectionLabel=$derived(groupedInputs[tracker.id]?.[0].ids.filter(id=>selections.some(r=>r.trackerId===id && r.state==='positive')).map(id=>displayName(defaultTrackers.find(t=>t.id===id),$locale)).join(', '));
+  let selectionLabel=$derived(groupedInputs[tracker.id]?.[0].ids.filter(id=>selections.some(r=>r.trackerId===id && r.state==='positive')).map(id=>{const definition=defaultTrackers.find(t=>t.id===id)!;return tracker.id==='lifestyle:time-outdoors'?groupedOptionLabel(definition,$locale):displayName(definition,$locale);}).join(', '));
   let inlineRating = $derived(['lifestyle:energy-level','lifestyle:mood','lifestyle:stress-level'].includes(tracker.id));
-  async function rate(amount:number) { await mutate(()=>changeObservation(tracker.id,date,{state:'positive',value:{kind:'number',amount,unit:'score',measure:'rating'},note:observation?.note}), displayName(tracker,$locale)+t(' updated.',$locale)); }
+  async function rate(amount:number) { await mutate(()=>answerRating(tracker.id,date,amount), displayName(tracker,$locale)+t(' updated.',$locale)); }
   let plantBatch = $derived(tracker.id === plantLogTrackerId);
   let editor = $state<string>();
   let review = $state('');
   let open = $state(untrack(() => initialOpen));
   let dailyState = $derived(observationState(observation));
   let positiveEvents = $derived(linkedEvents.length > 0 || events.some((event) => event.state === 'positive'));
-  let presence = $derived(acceptsPresence(tracker));
-  let incomplete = $derived(needsValue(tracker, observation));
+  let presence = $derived(acceptsPresence(tracker)||tracker.id==='lifestyle:time-outdoors');
+  let incomplete = $derived(tracker.id==='lifestyle:time-outdoors'?false:needsValue(tracker, observation));
   let shownState = $derived(incomplete ? 'unknown' : !presence ? dailyState : assessment?.status === 'contradicted' ? 'negative' : assessment?.status === 'uncertain' ? 'unknown' :
     positiveEvents ? 'positive' : dailyState !== 'missing' ? dailyState :
     events.some(event => event.state === 'unknown') ? 'unknown' : events.some(event => event.state === 'negative') ? 'negative' : 'missing');
@@ -79,11 +80,12 @@
       ? formatDuration(amount, unit) : formatNumber(amount, $locale) + (unit === 'count' ? '' : ' ' + unit))
     : events.length + linkedEvents.length > 0 ? (events.length + linkedEvents.length) + t(" events", $locale) : '');
 
-  let visibleValue = $derived(presence ? label || (advanced ? compactValue : '') :
+  let visibleValue = $derived(tracker.id==='lifestyle:time-outdoors'?(amount!==undefined?compactValue:selectionLabel||(dailyState==='positive'?t('Yes',$locale):'')):presence ? label || (advanced ? compactValue : '') :
     incomplete ? t("Needs a value", $locale) : stepper && amount !== undefined ? (tracker.kind === 'duration' ? compactValue : label) : label);
 
   function formatDuration(value: number, storedUnit: string) {
     const mins = Math.round(minuteUnits.includes(storedUnit.toLowerCase()) ? value : value * 60);
+    if(tracker.id==='lifestyle:time-outdoors'&&$locale==='de')return mins<60?mins+' Min.':Math.floor(mins/60)+' Std.'+(mins%60?' '+(mins%60)+' Min.':'');
     return mins < 60 ? mins + 'm' : Math.floor(mins / 60) + 'h' + (mins % 60 ? ' ' + (mins % 60) + 'm' : '');
   }
 
@@ -179,23 +181,16 @@
 </script>
 
 <article class="tracker-tile" class:rating-row={inlineRating} class:simple-tile={!advanced} class:symptom-tile={symptom} aria-label={displayName(tracker, $locale)} data-observation={conflict ? 'conflict' : shownState}>
-  <button class="tile-name" type="button" aria-label={t("Details for ", $locale) + displayName(tracker, $locale)} onclick={showDetails}>
+  <button class="tile-name" type="button" aria-label={t("Details for ", $locale) + displayName(tracker, $locale)} onclick={showDetails} aria-haspopup="dialog">
     {#if !plantBatch && iconStyle !== 'none'}<span class="tile-icon" style:--tracker-colour={tracker.color}><TrackerGlyph {tracker} /></span>{/if}
     <span class="tracker-copy">
-    <strong>{plantBatch ? t("Entries", $locale) : displayName(tracker, $locale)}</strong>
+    <strong><TrackerDetailName name={plantBatch ? t("Entries", $locale) : displayName(tracker, $locale)} /></strong>{#if groupedInputs[tracker.id] && !selectionOnly}<small>{t('Details ›',$locale)}</small>{/if}
     {#if presence && !plantBatch}
       <small id={stateId} class:conflict={conflict || assessment?.status === 'contradicted'}>
-        {#if conflict}{t("± Conflicting evidence", $locale)}{:else if assessment?.status === 'contradicted'}{t("Conflicting records", $locale)}{:else if assessment?.status === 'uncertain'}{t("Unconfirmed", $locale)}{:else if shownState === 'unknown'}{t("Unknown", $locale)}{:else if shownState === 'missing'}<span class="sr-only">{t("Unrecorded", $locale)}</span>
+        {#if assessment?.status === 'personal'}{t('Your answer · ingredients incomplete',$locale)}{:else if conflict}{t("± Conflicting evidence", $locale)}{:else if assessment?.status === 'contradicted'}{t("Conflicting records", $locale)}{:else if assessment?.status === 'uncertain'}{t("Unconfirmed", $locale)}{:else if shownState === 'unknown'}{t("Unknown", $locale)}{:else if shownState === 'missing'}<span class="sr-only">{t("Unrecorded", $locale)}</span>
         {:else if visibleValue}{tracker.kind === 'notes' || tracker.kind === 'unique-items' ? visibleValue : t(visibleValue || '', $locale)}
         {:else if positiveEvents}{t("From journal entries", $locale)}{/if}
       </small>
-    {/if}
-    {#if progress.length}
-      {@const item = progress[0]}
-      <small class="linked-progress"><Flag size={13} /> {displayName(item, $locale)} · {ongoingDaily(item.period) ? completedDays(item.total) : item.total + t(" of ", $locale) + item.target}{progress.length > 1 ? ' · +' + (progress.length - 1) : ''}</small>
-      {#if !ongoingDaily(item.period)}
-        <span class="progress-track"><span style:width={Math.min(100, 100 * item.total / Math.max(1, item.target)) + '%'}></span></span>
-      {/if}
     {/if}
     </span>
   </button>
@@ -225,7 +220,6 @@
 
 {#if open}
 <Sheet title={displayName(tracker, $locale)} close={() => { open = false; review = ''; editor = undefined; }}>
-<Evidence explanation={trackerExplanation(tracker.goal?.source ?? tracker.sourceId ?? tracker.id)} />
 {#if groupedInputs[tracker.id]}<GroupedInput {tracker} {date} {mutate} close={()=>{open=false;}} />
 {:else}
 {#if ['lifestyle:fasting','meals:juice-cleanse'].includes(tracker.id)}<p>{t('Fasting and juice cleanses are observations, not recommendations or claims of benefit.', $locale)}</p>{/if}
@@ -287,9 +281,11 @@
     <p class="log-detail">{t(assessment.definition, $locale)}</p>
     {#if assessment.status === 'contradicted'}
       <p class="log-detail"><strong>{assessment.claim === 'positive' ? t("Confirmation conflicts with logged consumption", $locale) : t("Logged consumption rules this out", $locale)}</strong>
-        · {assessment.sources.map((id) => sourceNames.get(id) ?? id).join(', ')}.</p>
+        · {#each assessment.sources as id}<a href={resolve('/')+journalFragment(date,groupedParent(id)??id)}>{sourceNames.get(id)??id}</a> {/each}.</p>
     {:else if assessment.status === 'uncertain'}
       <p class="log-detail"><strong>{t("Unconfirmed", $locale)}</strong> {t("· ingredient information is incomplete.", $locale)}</p>
+    {:else if assessment.status === 'personal'}
+      <p class="log-detail">{t('Your answer · ingredient information is incomplete.',$locale)}</p>
     {:else if assessment.status === 'confirmed'}
       <p class="log-detail"><strong>{t("Confirmed by you", $locale)}</strong></p>
     {/if}
@@ -327,5 +323,6 @@
   {/if}
   {#if undo}<button type="button" class="text-button" onclick={undoLast}>{t("Undo", $locale)}</button>{/if}
 {/if}
+<Evidence expanded heading explanation={trackerExplanation(tracker.goal?.source ?? tracker.sourceId ?? tracker.id)} />
 </Sheet>
 {/if}

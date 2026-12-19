@@ -1,4 +1,4 @@
-# Ruokolo v0.9.3 — Public beta
+# Ruokolo v0.10.0
 
 **Understand how your lifestyle affects your health.**
 
@@ -17,6 +17,10 @@ The optional catalogue covers food and drinks, eating habits, substances, medica
 Choose **Metric** or **US customary** directly in Settings, independently of language. Individual trackers can override display units. Water and walking support simple logging, personal targets and measured amounts. Editing a target retains the goal applicable to earlier answers. Recreational screen time stays separate from work/study time.
 
 **Challenges → New challenge** offers standard templates and custom challenges. Standard templates keep their linked tracker and success rule; starting one enables its required tracker when needed. Custom challenges can use a chosen tracker or manual progress. Existing schedules, progress and completed periods remain available. Plant logging is optional and available independently of a challenge; an active plant challenge offers **Add plants** and progress. Different products from the same plant source count together, and edible fungi are included under Ruokolo's counting convention. Thirty is a challenge target, not a medical threshold.
+
+**My garden** is optional: enable it in Settings and open it there or from Today. The Forest Garden grows on days with journal entries and can welcome five animal companions. Qualifying custom trackers count too. Companions share 50 sourced English/German knowledge articles, gradually available each week with previously unlocked articles always readable. Garden artwork and knowledge can be prepared for offline use. My gardens shows the growth stage you have actually reached, your next unlock progress and honestly labelled planned gardens. Tropical Garden and Japanese Garden are still in preparation.
+
+Challenge progress and challenge-specific check-ins live on **Challenges**, while Today keeps direct journal tracking. Clickable tracker names carry a small chevron; their existing sourced explanations appear directly at the bottom of their details. **Settings → Help & FAQ** is available offline; **About Ruokolo** shows the app version. See the [v0.10.0 release notes](docs/releases/v0.10.0.md).
 
 ## Installation, offline use and updates
 

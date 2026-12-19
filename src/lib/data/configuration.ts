@@ -28,6 +28,7 @@ export async function readConfiguration() {
       ]),
       groups: [...groups.values()].sort((a, b) => a.id==='abstinence'?1:b.id==='abstinence'?-1:a.order - b.order || a.id.localeCompare(b.id)),
       advancedControls: preferences?.advancedControls ?? false,
+      gardenEnabled: preferences?.gardenEnabled ?? false,
       showPlantLogging: preferences?.showPlantLogging ?? false,
       iconStyle: preferences?.iconStyle ?? 'line',
       onboardingComplete: preferences?.onboardingComplete ?? false
@@ -80,5 +81,5 @@ export async function moveGroup(id: string, direction: -1 | 1) {
 }
 
 export async function setTrackerEnabled(tracker: import('../domain/trackers').TrackerDefinition, enabled:boolean) {
- await db.transaction('rw',db.trackers,async()=>{const current=await db.trackers.get(tracker.id) ?? tracker;await db.trackers.put({...current,enabled});if(!enabled)for(const id of selectionIds(tracker.id))await db.trackers.update(id,{enabled:false});});
+ await db.transaction('rw',db.trackers,db.settings,async()=>{const preferences=await db.settings.get('preferences');const disabled=new Set(preferences?.disabledDefaultTrackerIds ?? []);if(enabled)disabled.delete(tracker.id);else disabled.add(tracker.id);await db.updatePreferences({disabledDefaultTrackerIds:[...disabled]});const current=await db.trackers.get(tracker.id) ?? tracker;await db.trackers.put({...current,enabled});if(!enabled)for(const id of selectionIds(tracker.id))await db.trackers.update(id,{enabled:false});});
 }

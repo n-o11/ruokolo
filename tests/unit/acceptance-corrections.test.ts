@@ -1,3 +1,4 @@
+import {repairWellbeingDefaults} from '../../src/lib/data/wellbeing-defaults';
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it } from 'vitest';
 import { convertUnit, preferredUnit } from '../../src/lib/domain/units';
@@ -40,6 +41,7 @@ it('preserves custom category choices and independent social, weather and shift 
   const ids=['social:phone','social:text','social:voluntary','social:work-related','work:early-shift','work:night-shift','weather:rain','weather:wind'];
   for(const id of ids) await database.setDailyObservation(id,date,{state:'positive'});
   await database.updatePreferences({unitSystem:'us',weekStart:5,language:'de'});
+  await repairWellbeingDefaults(database);
   const backup=await collectBackup(database);
   await restoreBackup(JSON.parse(JSON.stringify(backup)),database);
   expect((await database.readDay(date)).observations).toHaveLength(ids.length);

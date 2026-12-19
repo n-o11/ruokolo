@@ -37,7 +37,7 @@ export type ObservationValue =
   | { kind: 'text'; text: string };
 
 export type Observation =
-  | { state: 'positive'; value?: ObservationValue; note?: string }
+  | { state: 'positive'; value?: ObservationValue; note?: string; noteOnly?: boolean }
   | { state: 'negative' | 'unknown'; note?: string };
 
 export type DailyObservation = Observation & {
@@ -73,5 +73,5 @@ export const trackerKinds: Record<TrackerKind, string> = {
 };
 
 export function observationState(observation: Observation | undefined): ObservationState {
-  return observation?.state ?? 'missing';
+  return observation?.state === 'positive' && observation.noteOnly ? 'missing' : observation?.state ?? 'missing';
 }

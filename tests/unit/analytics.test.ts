@@ -107,7 +107,7 @@ describe('history aggregation', () => {
       { ...event('two', home, '2024-02-29'), meal: { ingredients: 'known' } },
       event('three', 'food:dairy', '2024-02-29')
     ], []);
-    expect(summarizeTracker(history, vegan, range, today)).toMatchObject({ positive: 1, negative: 1, unknown: 1, missing: 2 });
+    expect(summarizeTracker(history, vegan, range, today)).toMatchObject({ positive: 2, negative: 1, unknown: 0, missing: 2 });
     expect(summarizeGroup(history, [home, takeaway], range, today)).toMatchObject({
       positiveDays: 3, eventCount: 2, uncertainDays: 1, ingredients: { known: 1, unknown: 1, missing: 0 }
     });

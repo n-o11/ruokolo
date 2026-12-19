@@ -1,10 +1,10 @@
 <script lang="ts">
   import { locale, translate as t, formatNumber } from '$lib/i18n';
   import { displayName, displayDescription } from '$lib/presentation';
-  import { toggleDaily, deleteChallenge } from '$lib/data/challenges';
+  import { toggleDaily, deleteChallenge, saveManualProgress } from '$lib/data/challenges';
   import { answerPresence, type Undo } from '$lib/data/logging';
   import AnswerPair from './AnswerPair.svelte';
-  import { completedDays, lifetimeProgress, ongoingDaily, quickDaily, scheduleLabel } from '$lib/domain/challenges';
+  import { completionState, completedDays, lifetimeProgress, ongoingDaily, quickDaily, scheduleLabel } from '$lib/domain/challenges';
   import { resolve } from '$app/paths';
   import { journalFragment } from '$lib/domain/journal-navigation';
   import { displayNumber, type History } from '$lib/domain/analytics';
@@ -55,9 +55,17 @@
 
   let reverse = $state<Undo>();
   async function answer(value: 'positive' | 'negative') {
-    if (!linked) return;
+    if (!period) return;
     error = '';
-    try { reverse = (await answerPresence(linked.id, today, value)).undo; }
+    const mapped=completionState(period.rules)==='negative'?(value==='positive'?'negative':'positive'):value;
+    try {
+      if(linked)reverse = (await answerPresence(linked.id, today, mapped)).undo;
+      else if(source?.kind==='manual'){
+        const previous=records.get(today);
+        if(previous&&(previous.amount!==undefined||previous.items))throw new Error('Review the existing details before changing this answer.');
+        await saveManualProgress(challenge.id,today,today,previous?.state===mapped?undefined:{state:mapped});
+      }
+    }
     catch (issue) { error = issue instanceof Error ? issue.message : t("Review this entry in the journal.", $locale); }
   }
 
@@ -132,18 +140,9 @@
       {:else}
         <strong>{displayNumber(result.total)} <span>/ {displayNumber(result.target)}{period.rules.unit && kind !== 'minimum' ? ' ' + period.rules.unit : ''}</span></strong>
       {/if}
-      {#if actionable && linked && !linked.archived && quickDaily(period.rules) && source?.kind === 'tracker' && kind !== 'abstinence'}
-        <AnswerPair name={displayName(linked, $locale)} state={current?.state} {answer} />
-      {:else if actionable && linked && kind === 'abstinence' && source?.kind === 'tracker'}
-        {#if linked.id === 'food:alcohol' && !linked.archived && (current?.achieved || current?.state === 'missing')}
-          <button type="button" class:primary={!current?.achieved} onclick={() => current?.achieved && reverse ? undoAnswer() : answer('negative')}>
-            {current?.achieved ? t("Undo alcohol-free day", $locale) : t("Mark alcohol-free", $locale)}
-          </button>
-        {:else}
-          <a class="text-button" href={resolve('/') + journalFragment(today, linked.id)}>{linked.id === 'food:alcohol' ? t("Review alcohol entry", $locale) : t("Review ", $locale) + displayName(linked, $locale)}</a>
-        {/if}
-      {:else if actionable && quickDaily(period.rules)}
-        <button type="button" class:primary={!current?.achieved} onclick={() => toggle(today)}><Check size={17} class={current?.achieved ? 'check-saved' : ''}/>{current?.achieved ? t("Undo today", $locale) : t("Complete today", $locale)}</button>
+      {#if actionable && quickDaily(period.rules) && !linked?.archived}
+        {@const state=completionState(period.rules)==='negative'?(current?.state==='positive'?'negative':current?.state==='negative'?'positive':current?.state):current?.state}
+        <AnswerPair name={kind==='abstinence'||!linked?displayName(challenge,$locale):displayName(linked,$locale)} {state} {answer} yesLabel={kind==='abstinence'||!linked?'Met':'Yes'} noLabel={kind==='abstinence'||!linked?'Not met':'No'} describedBy={'challenge-answer-'+challenge.id}/>
       {:else if actionable && linked}
         <a class="text-button" href={resolve('/') + journalFragment(today, linked.id)}>{t("Log", $locale)} {displayName(linked, $locale)}</a>
       {:else if actionable && source?.kind === 'plants'}
@@ -167,8 +166,9 @@
     {#if !expanded}
       {#if linked}<small class="challenge-source">{#if kind === 'abstinence' && source?.kind === 'tracker'}{t("Saves No for", $locale)} {displayName(linked, $locale)} {t("in your journal", $locale)}{:else}{displayName(linked, $locale)} {t("· From journal", $locale)}{/if}</small>{/if}
     {/if}
-    {#if reverse && !(linked?.id === 'food:alcohol' && kind === 'abstinence' && current?.achieved)}<button class="text-button" onclick={undoAnswer}>{t("Undo answer", $locale)}</button>{/if}
-    {#if error && linked}<a href={resolve('/') + journalFragment(today, linked.id)}>{linked.id === 'food:alcohol' ? t("Review alcohol entry", $locale) : t("Review ", $locale) + displayName(linked, $locale)}</a>{/if}
+    <span class="sr-only" id={'challenge-answer-'+challenge.id}>{t("✓ means you've met this challenge today.",$locale)} {t('Tap the selected answer again to remove your check-in. Detailed journal entries are kept.',$locale)}</span>
+    {#if reverse}<button class="text-button" onclick={undoAnswer}>{t("Undo answer", $locale)}</button>{/if}
+    {#if error && linked}<a class="button" href={resolve('/') + journalFragment(today, linked.id)}>{linked.id === 'food:alcohol' ? t("Review alcohol entry", $locale) : t("Review ", $locale) + displayName(linked, $locale)}</a>{/if}
     {#if expanded}
     {#if source?.kind === 'dietary' && source.trackerId === 'abstinence:vegan-day' && period.rules.recurrence === 'week'}
       <VeganWeek start={period.start} {today} {history} />
@@ -178,6 +178,8 @@
       <ChallengeVisual {challenge} {period} {result} {today} edit={selectDay} />
     {/if}
     <div class="challenge-details">
+      {#if quickDaily(period.rules)}<p>{t("✓ means you've met this challenge today.",$locale)}</p>{/if}
+      {#if kind==='abstinence'&&linked?.id==='food:alcohol'}<p>{t("An alcohol-free day counts when you haven't drunk any alcohol.",$locale)}</p>{:else if kind==='abstinence'&&linked?.id==='food:processed-meat'}<p>{t("A day without processed meat counts when you haven't eaten any processed meat.",$locale)}</p>{/if}
 
       {#if largeVisual}
         <ChallengeVisual {challenge} {period} {result} {today} edit={selectDay} />

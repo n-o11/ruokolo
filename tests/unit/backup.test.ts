@@ -1,3 +1,4 @@
+import {repairWellbeingDefaults} from '../../src/lib/data/wellbeing-defaults';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { EatPatternDatabase } from '../../src/lib/data/database';
@@ -45,6 +46,7 @@ async function fixture() {
   await source.patterns.add({ id: 'fixture-pattern', name: 'Food and Mood', offset: 1, period: 'days30', compareOffsets: true,
     first: { trackerId: 'food:fruit', criterion: { kind: 'presence' } },
     outcome: { trackerId: 'custom-rating', criterion: { kind: 'levels', levels: [1] } } });
+  await repairWellbeingDefaults(source);
   return collectBackup(source, timestamp);
 }
 

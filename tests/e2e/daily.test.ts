@@ -95,7 +95,7 @@ test('configures a custom tracker and preserves repeat events and explicit zero 
   await sheet(page).getByRole('textbox', { name: 'Name', exact: true }).fill('Practice journal');
   await sheet(page).getByLabel('Tracking type').selectOption('count');
   await sheet(page).getByLabel('Entry mode').selectOption('repeat');
-  await sheet(page).getByLabel('Default unit').fill('sessions');
+  await sheet(page).getByLabel('Default unit',{exact:true}).fill('sessions');
   await sheet(page).getByRole('button', { name: 'Save tracker' }).click();
   const favourite = page.getByRole('button', { name: 'Favourite Practice journal' });
   await favourite.click();
@@ -143,7 +143,7 @@ test('configures a custom tracker and preserves repeat events and explicit zero 
   await actions(page, 'Practice journal');
   await page.getByRole('button', { name: 'Edit Practice journal' }).click();
   await sheet(page).getByRole('textbox', { name: 'Name', exact: true }).fill('Renamed journal');
-  await sheet(page).getByLabel('Default unit').fill('visits');
+  await sheet(page).getByLabel('Default unit',{exact:true}).fill('visits');
   await sheet(page).getByRole('button', { name: 'Save tracker' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await nav(page, 'Today');
@@ -173,7 +173,7 @@ test('persists grouping, favourite order, colour, collapse and disabled state', 
   await sheet(page).getByRole('button', { name: 'Save tracker' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await nav(page, 'Today');
-  await expect(page.getByRole('article').first()).toHaveAccessibleName('Eggs');
+  await expect(page.locator('.tracker-tile:not(.rating-row)').first()).toHaveAccessibleName('Eggs');
   await expect(tracker(page, 'Fruit').locator('.tile-icon')).toHaveCSS('--tracker-colour', '#557766');
   await page.getByRole('button', { name: 'Personal habits' }).click();
   await expect(tracker(page, 'Fruit')).toBeHidden();
@@ -207,7 +207,7 @@ test('keeps multiple meal origins and reports uncertainty and food conflicts sep
     await expect(sheet(page).getByText('Ingredients: ' + (ingredients === 'known' ? 'Known' : 'Unknown'))).toBeVisible();
     await closeSheet(page);
   }
-  await expect(tracker(page, 'Vegan day').getByText('Unconfirmed')).toBeVisible();
+  await expect(tracker(page, 'Vegan day').getByText('Your answer · ingredients incomplete', {exact:true})).toBeVisible();
   await details(page, 'Fruit');
   await sheet(page).getByRole('button', { name: 'Add food event' }).click();
   await sheet(page).getByLabel('Food or ingredient').fill('Apple with yogurt');
@@ -236,7 +236,7 @@ test('keeps multiple meal origins and reports uncertainty and food conflicts sep
   await details(page, 'Fruit');
   await sheet(page).getByRole('button', { name: 'Remove event 1' }).click();
   await closeSheet(page);
-  await expect(tracker(page, 'Vegan day').getByText('Unconfirmed')).toBeVisible();
+  await expect(tracker(page, 'Vegan day').getByText('Your answer · ingredients incomplete', {exact:true})).toBeVisible();
 });
 
 test('scopes the symptom shortcut to enabled trackers and preserves reported symptoms', async ({ page }) => {

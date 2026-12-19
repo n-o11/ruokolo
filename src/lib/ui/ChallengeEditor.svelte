@@ -50,7 +50,6 @@
   let stream = $state<NonNullable<ChallengeRules['stream']>>(initial.stream ?? 'daily');
   let limitBasis = $state<NonNullable<ChallengeRules['limitBasis']>>(initial.limitBasis ?? 'days');
   let everyDay = $state(initial.everyDay ?? false);
-  let showOnToday = $state(untrack(() => challenge?.showOnToday ?? (initial.source.kind !== 'manual' || !challenge)));
   let saving = $state(false);
   let advancedOpen = $state(false);
   let error = $state('');
@@ -73,7 +72,6 @@
     return true;
   }).sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name)));
   let targetLabel = $derived(kind === 'limit' ? t("Maximum per period", $locale) : kind === 'minimum' ? t("Minimum per day", $locale) : kind === 'habit' ? t("Target share of days (%)", $locale) : t("Target per period", $locale));
-  let canShowOnToday = $derived((sourceKind === 'manual' && kind === 'minimum') || ['habit', 'days', 'abstinence'].includes(kind));
   let PreviewIcon = $derived(style === 'circles' ? challengeSymbolIcons.circle : challengeSymbolIcons[symbol]);
 
   let simple = $derived(['days', 'abstinence'].includes(kind) || (kind === 'habit' && target === 100));
@@ -136,7 +134,7 @@
       };
       saving = true;
       await saveChallenge(challenge?.id, { name: (challenge || template) && name.trim() === displayName((challenge || template)!, $locale) ? (challenge || template)!.name : name.trim(), description: (challenge || template) && description.trim() === displayDescription((challenge || template)!, $locale) ? (challenge || template)!.description : description.trim(), color, style, symbol,
-        showOnToday: canShowOnToday ? showOnToday : undefined }, rules, today, standard && 'trackerId' in source ? source.trackerId : 'trackerId' in source && source.trackerId===enableId?enableId:undefined);
+        showOnToday: challenge?.showOnToday }, rules, today, standard && 'trackerId' in source ? source.trackerId : 'trackerId' in source && source.trackerId===enableId?enableId:undefined);
       close(true);
     } catch (issue) {
       if(!standard) advancedOpen = true;
@@ -280,9 +278,6 @@
         <input type="number" bind:value={target} min={kind === 'limit' ? 0 : numeric ? .000001 : 1}
           max={kind === 'habit' ? 100 : undefined} step={numeric ? 'any' : '1'} required />
       </label>
-    {/if}
-    {#if canShowOnToday}
-      <label class="inline-field"><input type="checkbox" bind:checked={showOnToday} /> {t("Show on Today", $locale)}</label>
     {/if}
 
       <label>{t("Description", $locale)} <textarea rows="2" maxlength="400" bind:value={description}></textarea></label>

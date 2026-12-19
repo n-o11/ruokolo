@@ -1,16 +1,17 @@
 /// <reference lib="webworker" />
 import { build, files, version } from '$service-worker';
+import {forestCacheName} from './lib/garden/asset-version';
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const scope = worker.registration.scope;
 const prefix = 'eatpattern-shell:' + encodeURIComponent(scope) + ':';
 const cacheName = prefix + version;
-const routes = ['', 'calendar/', 'insights/', 'challenges/', 'settings/'];
+const routes = ['', 'calendar/', 'insights/', 'challenges/', 'settings/', 'garden/', 'help/'];
 const pages = new Map(routes.flatMap((route) => {
   const target = new URL(route, scope);
   return [[target.pathname, target.href], [target.pathname.replace(/\/$/, '') || '/', target.href]];
 }));
-const staticAssets = new Set([...build, ...files].filter((path) => !path.split('/').at(-1)?.startsWith('.'))
+const staticAssets = new Set([...build, ...files].filter((path) => !path.includes('/garden/') && !path.startsWith('garden/') && !path.split('/').at(-1)?.startsWith('.'))
   .map((path) => new URL(path, scope).href));
 const immutablePath = new URL('_app/immutable/', scope).pathname;
 
@@ -44,6 +45,7 @@ worker.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin !== new URL(scope).origin) return;
+  if(url.pathname.startsWith(new URL('garden/',scope).pathname)&&url.pathname.endsWith('.webp')){event.respondWith((async()=>{const cache=await caches.open(forestCacheName(new URL(scope).pathname));return (await cache.match(request))??fetch(request);})());return;}
   if (request.mode === 'navigate') {
     const page = pages.get(url.pathname);
     if (!page) return;

@@ -1,7 +1,7 @@
 {
   "name": "Ruokolo",
   "short_name": "Ruokolo",
-  "description": "Understand how your lifestyle affects your health.",
+  "description": "Track your habits, symptoms and wellbeing. Explore possible connections over time.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

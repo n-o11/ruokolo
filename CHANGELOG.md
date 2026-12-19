@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.10.0 — 2026-12-19
+
+- Add the optional Forest Garden with eight growth milestones, day/night artwork, five companions and accessible companion/garden collections.
+- Include 50 sourced English/German knowledge articles with gradual weekly availability, saved reading progress and offline access.
+- Show honest garden previews: a neutral empty state, currently reached artwork, remaining growth days and future-garden unlock progress. Planned gardens remain unavailable until ready.
+- Count qualifying custom trackers by category, clarify companion requirements and link directly to tracker management with a return path.
+- Repair wellbeing defaults for existing journals and allow Energy, Mood and Stress ratings to be deselected with Undo. Preserve explicit opt-outs, archived trackers, notes and history.
+- Correct tracker units, grouped-input details, historical navigation, abstinence recording and challenge check-in consistency without discarding conflicting journal evidence.
+- Keep challenge management and progress on Challenges while preserving automatic links with direct journal tracking on Today.
+- Add offline bilingual Help & FAQ, visible sourced tracker explanations, consistent detail chevrons, an About version display and updated public-link metadata.
+- Refine responsive garden dialogs, panorama controls, theme styling and Settings order while preserving artwork and progression thresholds.
+- Preserve existing journals, format-2 backups, local-only storage, user-controlled service-worker updates, licensing and copyright.
+
+[Detailed release notes](docs/releases/v0.10.0.md)
+
 ## 0.9.3 — Public beta
 
 - Add German and English interface languages, bilingual tracker and plant search, and localized dates and numbers.

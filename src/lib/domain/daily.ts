@@ -95,7 +95,7 @@ export function assessAbstinence(trackerId: string, day: DaySnapshot) {
 
   const claim = day.observations.find((record) => record.trackerId === trackerId)?.state ?? 'missing';
   const status = conflicts.size ? 'contradicted'
-    : claim === 'positive' ? (uncertain ? 'uncertain' : 'confirmed')
+    : claim === 'positive' ? (uncertain ? 'personal' : 'confirmed')
     : uncertain && claim === 'missing' ? 'uncertain' : claim;
   return { definition: rule.definition, status, claim, sources: [...conflicts] } as const;
 }

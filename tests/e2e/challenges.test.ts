@@ -48,7 +48,7 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await dialog(page).getByRole('combobox', { name: 'Schedule', exact: true }).selectOption('week');
   await dialog(page).getByRole('button', { name: 'Days per week' }).click();
   await dialog(page).getByText('Advanced settings', { exact: true }).click();
-  await dialog(page).getByRole('checkbox', { name: 'Show on Today' }).check();
+  await expect(dialog(page).getByRole('checkbox', { name: 'Show on Today' })).toHaveCount(0);
   await dialog(page).getByLabel('Description').fill('Write in my personal journal.');
   await dialog(page).getByLabel('Start date', { exact: true }).fill('2024-12-30');
   await dialog(page).getByRole('spinbutton', { name: 'Target per period' }).fill('1');
@@ -98,17 +98,19 @@ test('creates a retrospective manual challenge and keeps historical rules after 
   await expect(goal.locator('.challenge-numbers')).toContainText('Insufficient data');
   await navigate(page, 'Today');
   await page.getByRole('button', { name: 'Get started', exact: true }).click();
-  const shortcut = page.getByRole('region', { name: 'Daily challenges' });
-  await shortcut.getByRole('button', { name: 'Record progress: Morning pages' }).click();
-  await expect(shortcut.getByRole('button', { name: 'Undo progress: Morning pages' })).toBeVisible();
-  await shortcut.getByRole('button', { name: 'Undo progress: Morning pages' }).click();
-  await expect(shortcut.getByRole('button', { name: 'Record progress: Morning pages' })).toBeVisible();
-  await shortcut.getByRole('button', { name: 'Challenge details: Morning pages' }).click();
-  await dialog(page).getByRole('button', { name: 'Save progress' }).click();
-  await expect(shortcut.getByRole('button', { name: 'Undo progress: Morning pages' })).toBeVisible();
-  await shortcut.getByRole('button', { name: 'Challenge details: Morning pages' }).click();
-  await dialog(page).getByRole('button', { name: 'Clear entry' }).click();
-  await expect(shortcut.getByRole('button', { name: 'Record progress: Morning pages' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Daily challenges' })).toHaveCount(0);
+  await expect(page.locator('.linked-progress')).toHaveCount(0);
+  await navigate(page,'Challenges');
+  const met=goal.getByRole('button',{name:'Met: Morning pages',exact:true});
+  await met.click();await expect(met).toHaveAttribute('aria-pressed','true');
+  await met.click();await expect(met).toHaveAttribute('aria-pressed','false');
+  await goal.locator('.challenge-heading h2 button').click();
+  await goal.getByRole('button',{name:'Record or correct progress'}).click();
+  await dialog(page).getByRole('button',{name:'Save progress'}).click();
+  await expect(met).toHaveAttribute('aria-pressed','true');
+  await goal.getByRole('button',{name:'Record or correct progress'}).click();
+  await dialog(page).getByRole('button',{name:'Clear entry'}).click();
+  await expect(met).toHaveAttribute('aria-pressed','false');
 });
 
 async function seedJournal(page: Page) {
@@ -164,12 +166,12 @@ test('updates plant and vegan challenges from journal entries and captures the c
   const plants = card(page, '30 Plants per Week');
   const vegan = card(page, 'One Vegan Day per Week');
   await expect(plants.locator('.challenge-numbers')).toContainText('0 / 30');
-  await expect(vegan.locator('.challenge-numbers')).toContainText('1 / 1');
+  await expect(vegan.locator('.challenge-numbers')).toContainText('2 / 1');
   await vegan.locator('.challenge-heading h2 button').click();
   await expect(vegan.locator('.vegan-week li')).toHaveCount(7);
   await expect(vegan.locator('.vegan-week [data-state="future"]')).toHaveCount(4);
 
-  await expect(vegan.getByText('2 confirmed vegan days across weekly periods', { exact: false })).toBeVisible();
+  await expect(vegan.getByText('3 confirmed vegan days across weekly periods', { exact: false })).toBeVisible();
   await vegan.locator('.challenge-heading h2 button').click();
 
   await navigate(page, 'Today');
@@ -205,15 +207,15 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await expect(dialog(page).getByText('Soy milk', { exact: true })).toBeVisible();
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
 
-  await expect(page.locator('.plant-launch[aria-label="Plant challenge"]')).toContainText('3 / 30');
-  await expect(page.locator('.plant-summary')).toHaveCount(0);
+  await expect(page.getByRole('region',{name:'Plant logging'})).toContainText('3 logged today');await expect(page.getByRole('region',{name:'Plant challenge'})).toHaveCount(0);
+  await expect(page.locator('.plant-summary')).toHaveCount(1);
   await navigate(page, 'Challenges');
   await expect(plants.locator('.lifetime')).toContainText('Lifetime · 3 plants');
   await expect(plants.locator('.challenge-numbers')).toContainText('3 / 30');
   await plants.locator('.challenge-heading h2 button').click();
   await expect(plants.getByText(/Soy · Legumes · 2 entries/)).toBeVisible();
   await expect(plants.getByText(/Weekly average: 1/)).toBeVisible();
-  await expect(vegan.locator('.challenge-numbers')).toContainText('1 / 1');
+  await expect(vegan.locator('.challenge-numbers')).toContainText('2 / 1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
   await plants.locator('.challenge-heading h2 button').click();
   await shot(page, 'active-challenges');
@@ -243,7 +245,7 @@ test('updates plant and vegan challenges from journal entries and captures the c
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click();
   await navigate(page, 'Challenges');
   await expect(plants.locator('.challenge-numbers')).toContainText('1 / 30');
-  await expect(vegan.locator('.challenge-numbers')).toContainText('1 / 1');
+  await expect(vegan.locator('.challenge-numbers')).toContainText('2 / 1');
   await page.reload();
   await expect(plants.locator('.challenge-numbers')).toContainText('1 / 30');
   await plants.getByRole('button', { name: 'Add plants' }).click();
@@ -316,8 +318,8 @@ test('corrects the active weekly start and checks off a snack-free day', async (
   await dialog(page).getByLabel('Start date', { exact: true }).fill('2025-01-07');
   await dialog(page).getByRole('button', { name: 'Save challenge' }).click();
   await expect(goal.locator('.challenge-period')).toContainText('Jan 7, 2025');
-  await goal.getByText('Complete today').click();
+  await goal.getByRole('button',{name:'Met: Snack-free days',exact:true}).click();
   await expect(goal.locator('.challenge-numbers')).toContainText('1 / 6');
-  await goal.getByText('Undo today').click();
+  await goal.getByRole('button',{name:'Met: Snack-free days',exact:true}).click();
   await expect(goal.locator('.challenge-numbers')).toContainText('0 / 6');
 });

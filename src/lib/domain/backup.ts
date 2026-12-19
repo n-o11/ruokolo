@@ -68,7 +68,7 @@ const measure = some(
   shape({ kind: oneOf('text'), text: string })
 );
 const record = { trackerId: id, date: localDate, state };
-const details = { value: measure, note: string };
+const details = { value: measure, note: string, noteOnly: boolean };
 const challengeSource = some(
   shape({ kind: oneOf('manual', 'plants') }),
   shape({ kind: oneOf('tracker', 'dietary'), trackerId: id })
@@ -87,6 +87,15 @@ const patternSide = shape({ trackerId: id, criterion: some(
   shape({ kind: oneOf('threshold'), operator: oneOf('below', 'atLeast'), value: number, unit: id })
 ) });
 
+const readingProgress=shape({offeredIds:list(id),currentId:id,lastOfferedDate:localDate,windowStart:localDate,nextUnlockDate:localDate,weekStart:oneOf(0,5,6)});
+const readingCheck:Check=value=>object(value)&&Object.entries(value).every(([key,p])=>['kleehase','blattfuchs','farnreh','mooskatze','pilzvogel'].includes(key)&&readingProgress(p)&&object(p)&&new Set(p.offeredIds as string[]).size===(p.offeredIds as string[]).length&&(p.offeredIds as string[]).includes(p.currentId as string));
+const gardenShape=shape({version:oneOf(1),highDays:nonnegative,readyThemes:list(oneOf('routine','movement','wellbeing','rest','food')),owned:list(oneOf('kleehase','blattfuchs','farnreh','mooskatze','pilzvogel')),hidden:list(oneOf('kleehase','blattfuchs','farnreh','mooskatze','pilzvogel')),selectedGardens:list(id),currentGarden:id},{reviewedCompanions:list(id),reading:readingCheck});
+const gardenStateCheck:Check=(value)=>{
+ if(!gardenShape(value)||!object(value))return false;
+ const owned=value.owned as string[],hidden=value.hidden as string[],ready=value.readyThemes as string[],selected=value.selectedGardens as string[];
+ return Number.isInteger(value.highDays)&&new Set(owned).size===owned.length&&new Set(hidden).size===hidden.length&&new Set(ready).size===ready.length&&new Set(selected).size===selected.length&&hidden.every(id=>owned.includes(id))&&selected.includes('forest')&&selected.includes(value.currentGarden as string);
+};
+
 const checks: { [K in keyof BackupData]: Check } = {
   trackers: shape({
     id, name: id, groupId: id, kind: oneOf(...Object.keys(trackerKinds)),
@@ -101,7 +110,7 @@ const checks: { [K in keyof BackupData]: Check } = {
   days: shape({ date: localDate }, { note: string, reviewed: boolean, waterEnough: boolean }),
   groups: shape({ id, name: id, order: number }, { collapsed: boolean }),
   settings: shape({ id: oneOf('preferences'), theme: oneOf('system', 'light', 'dark') }, {
-    weekStart: oneOf(0,5,6), unitSystem: oneOf('metric','us'), language: oneOf('en', 'de'), iconStyle: oneOf('line', 'emoji', 'none'), onboardingComplete: boolean, advancedControls: boolean, showPlantLogging: boolean, lastBackupAt: instant, backupReminderDays: oneOf(7, 30, 90),
+    gardenEnabled:boolean, garden:gardenStateCheck, wellbeingDefaultsInitialized: boolean, disabledDefaultTrackerIds: list(id), weekStart: oneOf(0,5,6), unitSystem: oneOf('metric','us'), language: oneOf('en', 'de'), iconStyle: oneOf('line', 'emoji', 'none'), onboardingComplete: boolean, advancedControls: boolean, showPlantLogging: boolean, lastBackupAt: instant, backupReminderDays: oneOf(7, 30, 90),
     backupReminderSince: instant, favouritePlantIds: list(id)
   }),
   challenges: shape({

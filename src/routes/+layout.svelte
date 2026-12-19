@@ -6,18 +6,21 @@
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { liveQuery } from 'dexie';
+  import {repairWellbeingDefaults} from '$lib/data/wellbeing-defaults';
   import { db } from '$lib/data/database';
   import { initializeTheme } from '$lib/ui/theme.svelte';
   import { BookOpen, CalendarDays, ChartNoAxesColumn, Flag, Settings2 } from '$lib/ui/icons';
   import { initializePwa } from '$lib/ui/pwa.svelte';
   import ReleaseNotice from '$lib/ui/ReleaseNotice.svelte';
 
+  import {readGarden,refreshGarden} from '$lib/garden/store';
   let { children } = $props();
   let hasChallenges = $state(false);
 
   onMount(() => {
     let languageInitialized = false;
     const language = liveQuery(() => db.settings.get('preferences')).subscribe(preferences => {
+      if(preferences?.onboardingComplete&&!preferences.wellbeingDefaultsInitialized)void repairWellbeingDefaults(db).catch(()=>undefined);
       const selected = preferences?.language ?? (navigator.language.toLowerCase().startsWith('de') ? 'de' : 'en');
       locale.set(selected);
       weekStart.set(preferences?.weekStart ?? 0);
@@ -29,13 +32,14 @@
         void db.updatePreferences({ language: selected }).catch(() => undefined);
       }
     });
+    const gardenProgress=liveQuery(readGarden).subscribe(()=>{void refreshGarden().catch(()=>undefined);});
     const stopTheme = initializeTheme();
     const stopPwa = initializePwa();
     const challenges = liveQuery(() => db.challenges.count()).subscribe({
       next: (count) => { hasChallenges = count > 0; },
       error: () => { hasChallenges = false; }
     });
-    return () => { stopTheme(); stopPwa(); challenges.unsubscribe(); language.unsubscribe(); };
+    return () => { gardenProgress.unsubscribe(); stopTheme(); stopPwa(); challenges.unsubscribe(); language.unsubscribe(); };
   });
 
   const navigation = [

@@ -15,6 +15,8 @@ export function displayName(item: Named, language: Language): string;
 export function displayName(item: Named | undefined, language: Language): string | undefined;
 export function displayName(item: Named | undefined, language: Language): string | undefined {
   if (!item) return undefined;
+  if(item.id==='mental:connected'&&item.name==='Feeling connected')return translate('Felt connected to others',language);
+  if(item.id==='mental:relaxation'&&item.name==='Relaxation')return translate('Felt relaxed',language);
   if(item.id==='weather:daily'&&item.name==='Weather & environment')return translate('Weather',language);
   if(item.id==='medication:painkillers' && item.name==='Painkillers')return language==='de'?'Schmerzmittel':'Pain medication';
   if(item.sourceId && names.get(item.sourceId)===item.name)return translate(item.name,language);

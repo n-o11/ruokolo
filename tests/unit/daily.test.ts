@@ -33,7 +33,7 @@ it('requires explicit abstinence and separates missing from uncertain ingredient
   expect(assessAbstinence(vegan, claimDay(event({ meal: {} })))?.status).toBe('confirmed');
   expect(assessAbstinence(vegan, claimDay(event({ meal: { ingredients: 'known' } })))?.status).toBe('confirmed');
   for (const ingredients of ['partial', 'unknown'] as const) {
-    expect(assessAbstinence(vegan, claimDay(event({ meal: { ingredients } })))?.status).toBe('uncertain');
+    expect(assessAbstinence(vegan, claimDay(event({ meal: { ingredients } })))?.status).toBe('personal');
   }
   expect(assessAbstinence(vegan, {
     events: [], observations: [{ trackerId: 'meals:uncertain-ingredients', date, state: 'positive' }]

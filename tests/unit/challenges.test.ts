@@ -162,7 +162,7 @@ it('uses only confirmed vegan days, with uncertainty, conflicts and weeks kept s
     event('3', 'food:eggs', '2025-01-07')
   ], []);
   const periods = [...challengePeriods(challenge.revisions, today)];
-  expect(challengeResult(challenge, periods[0], today, history, new Map(), bundledPlants)).toMatchObject({ total: 1, status: 'reached' });
+  expect(challengeResult(challenge, periods[0], today, history, new Map(), bundledPlants)).toMatchObject({ total: 2, status: 'reached' });
   expect(challengeResult(challenge, periods[1], today, history, new Map(), bundledPlants)).toMatchObject({ total: 0, eligible: 3 });
 });
 

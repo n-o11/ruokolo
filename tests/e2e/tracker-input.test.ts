@@ -150,7 +150,7 @@ test('custom rating labels and quantity units persist without reinterpreting ear
   await page.getByRole('button', { name: 'Create custom tracker' }).click();
   await dialog.getByLabel('Name', { exact: true }).fill('Distance');
   await dialog.getByLabel('Tracking type').selectOption('quantity');
-  await dialog.getByLabel('Default unit').fill('km');
+  await dialog.getByLabel('Default unit',{exact:true}).fill('km');
   await dialog.getByRole('button', { name: 'Save tracker' }).click();
   await nav(page, 'Today');
   await page.getByRole('button', { name: 'Open Focus details' }).click();

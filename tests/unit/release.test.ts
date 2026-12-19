@@ -26,12 +26,17 @@ const goal = validateBackup(baseline).data.challenges[0];
 const rules = goal.revisions[0].rules;
 const metadata = { name: 'Snack-free', description: '', symbol: goal.symbol, style: goal.style, color: goal.color };
 
-beforeEach(async () => { await restoreBackup(baseline); });
+let upgradedBaseline: Awaited<ReturnType<typeof collectBackup>>['data'];
+beforeEach(async () => { await restoreBackup(baseline); upgradedBaseline=(await collectBackup()).data;
+ for(const table of ['dailyObservations','logEntries','days','groups','challenges','challengeProgress','plants','plantAliases','patterns'] as const)expect(upgradedBaseline[table]).toEqual(baseline.data[table]);
+ for(const tracker of baseline.data.trackers)expect(upgradedBaseline.trackers.find(t=>t.id===tracker.id)).toEqual(tracker);
+ for(const id of ['lifestyle:energy-level','lifestyle:mood','lifestyle:stress-level'])expect(upgradedBaseline.trackers.find(t=>t.id===id)?.enabled).toBe(true);
+});
 
 it('reopens the v0.9.0 journal and re-exports all original rows unchanged', async () => {
   db.close();
   await db.open();
-  expect((await collectBackup()).data).toEqual(baseline.data);
+  expect((await collectBackup()).data).toEqual(upgradedBaseline);
   expect((await readConfiguration()).trackers.some(row => row.id === snack)).toBe(true);
   await saveChallenge(undefined, metadata, { ...rules, kind: 'abstinence', source: { kind: 'dietary', trackerId: snack } }, date);
   const challenge = (await db.challenges.toArray()).find(row => row.id !== goal.id)!;
@@ -72,7 +77,7 @@ it('synchronizes disabled tracker check-offs without deleting detailed records',
   const { data } = validateBackup(await collectBackup());
   expect(data.challenges).toEqual([]);
   expect(data.challengeProgress).toEqual([]);
-  expect(data.trackers).toEqual(baseline.data.trackers);
+  expect(data.trackers).toEqual(upgradedBaseline.trackers);
   expect(await db.getDailyObservation(yoga, date)).toMatchObject({ note: 'keep' });
 });
 
@@ -81,7 +86,7 @@ it('separates simple hydration from measured samples and minimum coverage', asyn
   await changeObservation(water, tomorrow, { ...yes, value: { kind: 'text', text: hydrationGoal } });
   const backup = await collectBackup();
   expect(backup.simpleWater).toBe(true);
-  expect(backup.data.trackers).toEqual(baseline.data.trackers);
+  expect(backup.data.trackers).toEqual(upgradedBaseline.trackers);
   expect(() => validateBackup({ ...backup, simpleWater: 'yes' })).toThrow(/water preference/);
   await restoreBackup(JSON.parse(JSON.stringify(backup)));
   const { trackers, history } = await readJournal();
@@ -149,7 +154,7 @@ it('does not defer schedule corrections or create revisions for equivalent edito
 it('offers travel without rewriting an older journal and restores travel answers and saved patterns', async () => {
   const travel = (await readConfiguration()).trackers.filter(row => row.groupId === 'travel');
   expect(travel).toHaveLength(8);
-  expect((await collectBackup()).data).toEqual(baseline.data);
+  expect((await collectBackup()).data).toEqual(upgradedBaseline);
   const tracker = travel[0];
   await db.trackers.put({ ...tracker, enabled: true });
   await answerPresence(tracker.id, tomorrow, 'negative');

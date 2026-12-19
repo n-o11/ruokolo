@@ -22,6 +22,13 @@ async function startFood(page: Page, five: boolean) {
     ...food.slice(0, 4), ...(five ? [] : ['Processed meat', 'Sweets & candy', 'Sugary drinks', 'Alcohol'])
   ]);
   await enableTrackers(page, 'Eating Habits', ['Restaurant, takeaway & delivery', ...(five ? [] : ['Home-cooked meals'])]);
+  // This scenario deliberately uses food-only lists; record real opt-outs of the three defaults.
+  for(const name of ['Energy level','Mood','Stress level']){
+    const section=page.locator('#catalogue details').filter({has:page.getByRole('button',{name,exact:true,includeHidden:true})});
+    if(await section.getAttribute('open')===null)await section.locator('summary').click();
+    const button=section.getByRole('button',{name,exact:true});
+    await expect(button).toHaveAttribute('aria-pressed','true');await button.click();await expect(button).toHaveAttribute('aria-pressed','false');
+  }
   await nav(page, 'Today');
   await expect(page.locator('.tracker-tile')).toHaveCount(five ? 5 : 10);
 }
@@ -121,8 +128,10 @@ test('starts a manual exercise challenge and records it in one tap', async ({ pa
   await page.getByLabel('Name',{exact:true}).fill('Daily exercise');
   await page.getByRole('button', { name: 'Save challenge' }).click();
   await nav(page, 'Today');
-  await page.getByRole('button', { name: 'Record progress: Daily exercise' }).click();
-  await expect(page.getByRole('button', { name: 'Undo progress: Daily exercise' })).toBeVisible();
+  await expect(page.getByRole('region',{name:'Daily challenges'})).toHaveCount(0);
+  await nav(page,'Challenges');
+  const met=page.getByRole('article',{name:'Daily exercise',exact:true}).getByRole('button',{name:'Met: Daily exercise',exact:true});
+  await met.click();await expect(met).toHaveAttribute('aria-pressed','true');
 });
 
 for (const count of [10, 30]) {

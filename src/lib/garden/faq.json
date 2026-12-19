@@ -1,0 +1,90 @@
+[
+  {
+    "id": "purpose",
+    "title": {
+      "de": "Wozu dient Ruokolo?",
+      "en": "What is Ruokolo for?"
+    },
+    "body": {
+      "de": "Ruokolo ist dein persönliches Tagebuch für Gewohnheiten, Beschwerden und Wohlbefinden. Wenn du über längere Zeit festhältst, was du tust und wie du dich fühlst, kannst du in der Auswertung mögliche Zusammenhänge entdecken, die dir im Alltag entgehen. Das kann dir helfen, genauer auf dein eigenes Wohlbefinden zu achten. Ein gefundener Zusammenhang allein sagt noch nicht, was die Ursache ist.",
+      "en": "Ruokolo is your personal journal for habits, symptoms and wellbeing. Recording what you do and how you feel over time can help you discover possible patterns you might otherwise overlook. It can encourage you to pay closer attention to your wellbeing. Finding a pattern does not, by itself, establish its cause."
+    }
+  },
+  {
+    "id": "custom-trackers",
+    "title": {
+      "de": "Kann ich eigene Tracker anlegen?",
+      "en": "Can I create my own trackers?"
+    },
+    "body": {
+      "de": "Ja. Vielleicht bemerkst du nach längeren Spaziergängen Schmerzen in einem Bein und möchtest genauer untersuchen, wann sie auftreten. Lege in „Meine Tracker“ einen eigenen Tracker an, etwa „Beinschmerzen“, und erfasse daneben deine Spaziergänge. In der Auswertung kannst du beide im Zeitverlauf betrachten und auf mögliche Zusammenhänge prüfen. Du entscheidest, welche Beobachtungen für dich wichtig sind.",
+      "en": "Yes. Perhaps you notice pain in one leg after longer walks and want to keep track of when it occurs. Create a tracker of your own in “My trackers”, for example “Leg pain”, and record your walks too. In Insights, you can look at both over time and explore possible relationships. You decide which observations matter to you."
+    }
+  },
+  {
+    "id": "recording",
+    "title": {
+      "de": "Muss ich jeden Tag alles eintragen?",
+      "en": "Do I have to record everything every day?"
+    },
+    "body": {
+      "de": "Nein. Wähle die Tracker, die dich interessieren. Ein „Nein“ kann genauso aufschlussreich sein wie ein „Ja“. Lass unbekannte Angaben offen oder verwende „Weiß nicht“, wenn du dir unsicher bist. Regelmäßige Einträge können dir ein vollständigeres Bild geben. Du kannst jederzeit eine Pause machen.",
+      "en": "No. Choose the trackers that interest you. A No answer can be just as useful as a Yes. Leave missing information blank or choose “I don't know” if you're unsure. Regular entries can give you a fuller picture. You can take a break at any time."
+    }
+  },
+  {
+    "id": "garden",
+    "title": {
+      "de": "Was ist mein Garten?",
+      "en": "What is my garden?"
+    },
+    "body": {
+      "de": "Der Garten ist eine freiwillige Ergänzung zu deinem Tagebuch. Er wächst nach und nach, wenn du Einträge machst. Dabei können tierische Begleiter einziehen und dir interessante Fakten zu unterschiedlichen Themen zeigen. Du kannst den Garten jederzeit in den Einstellungen ein- oder ausschalten. Dein Fortschritt bleibt erhalten.",
+      "en": "The garden is an optional part of your journal. It gradually grows as you record entries. Animal companions can join you and share interesting facts about different topics. You can turn the garden on or off at any time in Settings. Your progress is saved."
+    }
+  },
+  {
+    "id": "growth",
+    "title": {
+      "de": "Wie wachsen mein Garten und meine Sammlung?",
+      "en": "How do my garden and collection grow?"
+    },
+    "body": {
+      "de": "Jedes Datum mit mindestens einem echten Tagebucheintrag zählt einmal, auch wenn du an einem Tag mehrere Dinge festhältst. Frühere Einträge zählen ebenfalls. Den ersten Begleiter kannst du nach {first} Tagen mit Einträgen bekommen, weitere nach {second}, {third}, {fourth} und {fifth} Tagen. Für jeden Begleiter brauchst du außerdem an {topic} verschiedenen Tagen einen Eintrag zu seinem Thema. Die Tage müssen nicht aufeinanderfolgen. Tippe auf ein Tier in „Meine Begleiter“, um sein Thema und seinen Status zu sehen.",
+      "en": "Each date with at least one actual journal entry counts once, even if you record several things that day. Earlier entries count too. You can unlock your first companion after {first} days with entries, with more opportunities at {second}, {third}, {fourth} and {fifth} days. Each companion also needs entries about its own topic on {topic} different days. The days do not need to be consecutive. Tap an animal in “My companions” to see its topic and status."
+    }
+  },
+  {
+    "id": "companions",
+    "title": {
+      "de": "Was erzählen mir die Begleiter?",
+      "en": "What do the companions share?"
+    },
+    "body": {
+      "de": "Jedes Tier hat ein eigenes Wissensgebiet. Der Kleehase erzählt dir etwas über Routinen, der Blattfuchs über Bewegung, das Farnreh über psychisches Wohlbefinden, die Mooskatze über Schlaf und Erholung und der Pilzvogel über Ernährung. Nach der Freischaltung kannst du ein Tier antippen, um seine Wissensbeiträge zu entdecken. Die Beiträge werden nach und nach freigeschaltet, jeweils einer pro Woche. Bereits freigeschaltete Beiträge kannst du jederzeit erneut lesen.",
+      "en": "Each animal has its own area of knowledge. The Clover Rabbit explores habits, the Leaf Fox physical activity, the Fern Deer mental wellbeing, the Moss Cat sleep and rest, and the Mushroom Bird nutrition. Once you've unlocked a companion, tap it to explore its knowledge articles. Articles become available gradually, one per week. You can revisit previously unlocked articles at any time."
+    }
+  },
+  {
+    "id": "gardens",
+    "title": {
+      "de": "Wann kann ich einen weiteren Garten freischalten?",
+      "en": "When can I unlock another garden?"
+    },
+    "body": {
+      "de": "Nach {garden} Tagen mit Einträgen ist die Voraussetzung für den nächsten Garten erreicht. Danach folgen weitere Möglichkeiten in Abständen von {interval} Tagen mit Einträgen. Unter „Meine Gärten“ siehst du deinen Fortschritt und welche Gärten als Nächstes vorgesehen sind.",
+      "en": "After {garden} days with journal entries, you reach the requirement for another garden. Further opportunities follow at intervals of {interval} days with entries. Under “My gardens”, you can see your progress and which gardens are planned next."
+    }
+  },
+  {
+    "id": "medical",
+    "title": {
+      "de": "Sind die Auswertungen medizinische Empfehlungen?",
+      "en": "Are the insights medical recommendations?"
+    },
+    "body": {
+      "de": "Ruokolo hilft dir, deine eigenen Beobachtungen zu dokumentieren und zu vergleichen. Die App stellt keine Diagnosen und ersetzt keine medizinische Beratung. Bei Beschwerden oder gesundheitlichen Fragen ist medizinischer Rat sinnvoll.",
+      "en": "Ruokolo helps you record and compare your own observations. It does not diagnose conditions or replace medical advice. If you have symptoms or health concerns, seek advice from a healthcare professional."
+    }
+  }
+]

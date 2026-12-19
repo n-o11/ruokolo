@@ -1,0 +1,915 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "lally": {
+      "title": "Lally et al. (2010), How are habits formed? European Journal of Social Psychology",
+      "url": "https://doi.org/10.1002/ejsp.674"
+    },
+    "keller": {
+      "title": "Keller et al. (2021), Habit formation following routine-based versus time-based cue planning",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33405284/"
+    },
+    "wood": {
+      "title": "Wood, Tam & Guerrero Witt (2005), Changing circumstances, disrupting habits",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/15982113/"
+    },
+    "nih-habits": {
+      "title": "NIH News in Health, Creating Healthy Habits",
+      "url": "https://newsinhealth.nih.gov/2018/03/creating-healthy-habits"
+    },
+    "who-activity": {
+      "title": "WHO, Physical activity (fact sheet)",
+      "url": "https://www.who.int/en/news-room/fact-sheets/detail/physical-activity"
+    },
+    "cdc-intensity": {
+      "title": "CDC, How to Measure Physical Activity Intensity",
+      "url": "https://www.cdc.gov/physical-activity-basics/measuring/index.html"
+    },
+    "cdc-adults": {
+      "title": "CDC, Adult Activity: An Overview",
+      "url": "https://www.cdc.gov/physical-activity-basics/guidelines/adults.html"
+    },
+    "nih-activity-types": {
+      "title": "NHLBI / NIH, Physical Activity and Your Heart: Types",
+      "url": "https://www.nhlbi.nih.gov/health/heart/physical-activity/types"
+    },
+    "cdc-benefits": {
+      "title": "CDC, Health Benefits of Physical Activity for Adults",
+      "url": "https://www.cdc.gov/physical-activity-basics/health-benefits/adults.html"
+    },
+    "cdc-older": {
+      "title": "CDC, Older Adult Activity: An Overview",
+      "url": "https://www.cdc.gov/physical-activity-basics/guidelines/older-adults.html"
+    },
+    "medlineplus-stress": {
+      "title": "MedlinePlus / NLM, Stress and your health",
+      "url": "https://medlineplus.gov/ency/article/003211.htm"
+    },
+    "nhs-thought": {
+      "title": "NHS Every Mind Matters, Thought record",
+      "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/thought-record/"
+    },
+    "nccih-mindfulness": {
+      "title": "NCCIH / NIH, 8 Things to Know About Meditation and Mindfulness",
+      "url": "https://www.nccih.nih.gov/health/tips/8-things-to-know-about-meditation-and-mindfulness"
+    },
+    "cdc-social": {
+      "title": "CDC, Health Effects of Social Isolation and Loneliness",
+      "url": "https://www.cdc.gov/social-connectedness/risk-factors/"
+    },
+    "nimh-stress": {
+      "title": "NIMH / NIH, I'm So Stressed Out! Fact Sheet",
+      "url": "https://www.nimh.nih.gov/health/publications/so-stressed-out-fact-sheet"
+    },
+    "nhs-stress": {
+      "title": "NHS, Stress",
+      "url": "https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/stress/"
+    },
+    "nih-stages": {
+      "title": "NHLBI / NIH, Sleep Phases and Stages",
+      "url": "https://www.nhlbi.nih.gov/health/sleep/stages-of-sleep"
+    },
+    "nih-clock": {
+      "title": "NHLBI / NIH, What Makes You Sleep?",
+      "url": "https://www.nhlbi.nih.gov/health/sleep-deprivation/body-clock"
+    },
+    "nih-why-sleep": {
+      "title": "NHLBI / NIH, Why Is Sleep Important?",
+      "url": "https://www.nhlbi.nih.gov/health/sleep/why-sleep-important"
+    },
+    "nih-sleep-effects": {
+      "title": "NHLBI / NIH, How Sleep Affects Your Health",
+      "url": "https://www.nhlbi.nih.gov/health/sleep-deprivation/health-effects"
+    },
+    "nih-iron": {
+      "title": "NIH Office of Dietary Supplements, Iron: Fact Sheet for Consumers",
+      "url": "https://ods.od.nih.gov/factsheets/Iron-Consumer/"
+    },
+    "nhs-eatwell": {
+      "title": "NHS, The Eatwell Guide",
+      "url": "https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/the-eatwell-guide/"
+    },
+    "nhs-wholegrain": {
+      "title": "East Lancashire Hospitals NHS Trust, Wholegrains",
+      "url": "https://elht.nhs.uk/application/files/6716/7639/3727/wholegrains.pdf"
+    },
+    "nhs-five": {
+      "title": "NHS, 5 A Day: what counts?",
+      "url": "https://www.nhs.uk/live-well/eat-well/5-a-day/5-a-day-what-counts/"
+    },
+    "niddk-digestion": {
+      "title": "NIDDK / NIH, Your Digestive System & How it Works",
+      "url": "https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works"
+    },
+    "fiber-microbes": {
+      "title": "Scientific review, Bacterial interactions on nutrient-rich surfaces in the gut lumen",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11384750/"
+    },
+    "nih-vitc": {
+      "title": "NIH Office of Dietary Supplements, Vitamin C: Fact Sheet for Consumers",
+      "url": "https://ods.od.nih.gov/factsheets/VitaminC-Consumer/"
+    }
+  },
+  "articles": [
+    {
+      "id": "kleehase-automatisch",
+      "companion": "kleehase",
+      "order": 1,
+      "de": {
+        "title": "Auf Autopilot",
+        "body": "Wenn du eine Handlung in derselben Situation wiederholst, kann sie mit der Zeit automatisch ausgelöst werden. Ein bestimmter Ort oder eine vorausgehende Handlung kann zum Auslöser werden."
+      },
+      "en": {
+        "title": "On autopilot",
+        "body": "Repeating a behaviour in the same context can make it more automatic. A familiar place or preceding action can become its cue."
+      },
+      "sources": [
+        "lally"
+      ]
+    },
+    {
+      "id": "kleehase-dauer",
+      "companion": "kleehase",
+      "order": 2,
+      "de": {
+        "title": "Keine feste Frist",
+        "body": "In einer Studie dauerte es je nach Person und Verhalten sehr unterschiedlich lange, bis eine neue Gewohnheit weitgehend automatisch ablief. Die bekannte 21-Tage-Regel ist keine wissenschaftlich etablierte Frist."
+      },
+      "en": {
+        "title": "No fixed deadline",
+        "body": "In one study, the time needed for a new habit to become largely automatic varied greatly between people and behaviours. The familiar 21-day rule is not an established scientific deadline."
+      },
+      "sources": [
+        "lally"
+      ]
+    },
+    {
+      "id": "kleehase-pause",
+      "companion": "kleehase",
+      "order": 3,
+      "de": {
+        "title": "Ein ausgelassener Tag",
+        "body": "In einer Studie zum Gewohnheitsaufbau beeinträchtigte eine einzelne ausgelassene Gelegenheit den Gewohnheitsaufbau nicht wesentlich. Regelmäßige Wiederholungen über längere Zeit sind wichtiger als eine lückenlose Serie."
+      },
+      "en": {
+        "title": "Missing a day",
+        "body": "In a study of habit formation, missing one opportunity had little effect on habit formation. Repetition over time matters more than an uninterrupted streak."
+      },
+      "sources": [
+        "lally"
+      ]
+    },
+    {
+      "id": "kleehase-anker",
+      "companion": "kleehase",
+      "order": 4,
+      "de": {
+        "title": "Uhrzeit oder Routine?",
+        "body": "In einer Studie funktionierten beide Arten von Auslösern ähnlich gut: eine feste Uhrzeit und eine vertraute Handlung wie das Frühstück. Beide können beim Aufbau einer Gewohnheit helfen."
+      },
+      "en": {
+        "title": "Time or routine?",
+        "body": "One study found similar results for two kinds of cue: a fixed time and an established activity such as breakfast. Both can help a habit develop."
+      },
+      "sources": [
+        "keller"
+      ]
+    },
+    {
+      "id": "kleehase-ort",
+      "companion": "kleehase",
+      "order": 5,
+      "de": {
+        "title": "Neue Umgebung",
+        "body": "Gewohnheiten können ins Stocken geraten, wenn ihr vertrauter Auslöser wegfällt. Ein Umzug oder eine Reise kann deshalb auch fest eingeübte Abläufe verändern."
+      },
+      "en": {
+        "title": "A change of scene",
+        "body": "A habit can be disrupted when its familiar cue disappears. Moving home or travelling can therefore change even well-established routines."
+      },
+      "sources": [
+        "wood"
+      ]
+    },
+    {
+      "id": "kleehase-umgebung",
+      "companion": "kleehase",
+      "order": 6,
+      "de": {
+        "title": "Die Umgebung entscheidet mit",
+        "body": "Die Gestaltung deiner Umgebung beeinflusst, wie leicht eine Handlung fällt. Liegt beispielsweise die Yogamatte griffbereit, entfällt ein Schritt vor dem Üben."
+      },
+      "en": {
+        "title": "Your surroundings matter",
+        "body": "Your surroundings influence how easy an action is. Keeping a yoga mat within reach, for example, removes one step before practising."
+      },
+      "sources": [
+        "nih-habits"
+      ]
+    },
+    {
+      "id": "kleehase-klein",
+      "companion": "kleehase",
+      "order": 7,
+      "de": {
+        "title": "Konkrete Schritte",
+        "body": "Ein konkreter Plan legt fest, was du wann tun möchtest. So kann aus „aktiver werden“ ein Spaziergang nach dem Mittagessen werden."
+      },
+      "en": {
+        "title": "Concrete steps",
+        "body": "A concrete plan defines what to do and when. A vague intention to be more active can become a walk after lunch."
+      },
+      "sources": [
+        "nih-habits"
+      ]
+    },
+    {
+      "id": "kleehase-planb",
+      "companion": "kleehase",
+      "order": 8,
+      "de": {
+        "title": "Ein Plan B",
+        "body": "Auch Hindernisse lassen sich bei neuen Routinen einplanen, etwa ein überdachter Spaziergang bei Regen."
+      },
+      "en": {
+        "title": "A backup plan",
+        "body": "Plan for obstacles to a new routine, such as a covered walking route in rainy weather."
+      },
+      "sources": [
+        "nih-habits"
+      ]
+    },
+    {
+      "id": "kleehase-andere",
+      "companion": "kleehase",
+      "order": 9,
+      "de": {
+        "title": "Gewohnheiten im Umfeld",
+        "body": "Gemeinsame Routinen können es leichter machen, ein Vorhaben beizubehalten."
+      },
+      "en": {
+        "title": "Habits are social",
+        "body": "Shared routines can make it easier to stick with an intention."
+      },
+      "sources": [
+        "nih-habits"
+      ]
+    },
+    {
+      "id": "kleehase-beobachten",
+      "companion": "kleehase",
+      "order": 10,
+      "de": {
+        "title": "Muster erkennen",
+        "body": "Gewohnheiten laufen oft automatisch ab. Wer wiederkehrende Situationen beobachtet, kann ihre Auslöser leichter erkennen."
+      },
+      "en": {
+        "title": "Noticing patterns",
+        "body": "Habits often happen automatically. Observing recurring situations can help identify their cues."
+      },
+      "sources": [
+        "nih-habits"
+      ]
+    },
+    {
+      "id": "blattfuchs-alltag",
+      "companion": "blattfuchs",
+      "order": 1,
+      "de": {
+        "title": "Bewegung im Alltag",
+        "body": "Auch aktive Wege, Treppensteigen und körperliche Hausarbeit zählen zu körperlicher Aktivität. Sie muss keine geplante Sporteinheit sein."
+      },
+      "en": {
+        "title": "Everyday movement",
+        "body": "Active travel, climbing stairs and physically demanding household tasks also count as physical activity. A scheduled workout is only one form of movement."
+      },
+      "sources": [
+        "who-activity"
+      ]
+    },
+    {
+      "id": "blattfuchs-intensitaet",
+      "companion": "blattfuchs",
+      "order": 2,
+      "de": {
+        "title": "Der Gesprächstest",
+        "body": "Bei moderat anstrengender Bewegung kannst du meistens noch sprechen, aber kaum singen. Bei hoher Intensität fällt es schwer, mehrere Worte ohne eine Atempause zu sagen."
+      },
+      "en": {
+        "title": "The talk test",
+        "body": "At moderate intensity you can usually speak, but singing becomes difficult. At vigorous intensity you may need a breath after only a few words."
+      },
+      "sources": [
+        "cdc-intensity"
+      ]
+    },
+    {
+      "id": "blattfuchs-relativ",
+      "companion": "blattfuchs",
+      "order": 3,
+      "de": {
+        "title": "Anstrengung ist relativ",
+        "body": "Dieselbe Gehgeschwindigkeit kann für zwei Menschen unterschiedlich anstrengend sein. Die körperliche Belastung hängt unter anderem von ihrer individuellen Fitness ab."
+      },
+      "en": {
+        "title": "Effort is relative",
+        "body": "The same walking pace can feel very different to two people. Physical effort depends in part on their individual fitness."
+      },
+      "sources": [
+        "cdc-intensity"
+      ]
+    },
+    {
+      "id": "blattfuchs-kurz",
+      "companion": "blattfuchs",
+      "order": 4,
+      "de": {
+        "title": "Kleine Einheiten zählen",
+        "body": "Körperliche Aktivität lässt sich über den Tag verteilen. Auch mehrere kurze Bewegungseinheiten tragen zur Gesamtaktivität bei."
+      },
+      "en": {
+        "title": "Short sessions count",
+        "body": "Physical activity can be spread across the day. Several short bouts of movement contribute to the total."
+      },
+      "sources": [
+        "cdc-adults"
+      ]
+    },
+    {
+      "id": "blattfuchs-ausdauer",
+      "companion": "blattfuchs",
+      "order": 5,
+      "de": {
+        "title": "Herz und Lunge",
+        "body": "Bei Ausdauerbewegungen wie zügigem Gehen arbeiten große Muskelgruppen wiederholt. Herz und Atmung passen sich dem erhöhten Bedarf an Sauerstoff an."
+      },
+      "en": {
+        "title": "Heart and lungs",
+        "body": "Aerobic activities such as brisk walking repeatedly engage large muscle groups. Your heart and breathing respond to increased oxygen demand."
+      },
+      "sources": [
+        "nih-activity-types"
+      ]
+    },
+    {
+      "id": "blattfuchs-kraft",
+      "companion": "blattfuchs",
+      "order": 6,
+      "de": {
+        "title": "Kraft ohne Geräte",
+        "body": "Beim Krafttraining arbeiten Muskeln gegen einen Widerstand. Auch das eigene Körpergewicht oder ein elastisches Band kann diesen Widerstand liefern."
+      },
+      "en": {
+        "title": "Strength without equipment",
+        "body": "Strength training makes muscles work against resistance. Your own body weight or an elastic resistance band can provide it."
+      },
+      "sources": [
+        "nih-activity-types"
+      ]
+    },
+    {
+      "id": "blattfuchs-knochen",
+      "companion": "blattfuchs",
+      "order": 7,
+      "de": {
+        "title": "Belastung stärkt Knochen",
+        "body": "Knochen reagieren auf mechanische Belastung. Aktivitäten wie Gehen oder Springen können ihre Festigkeit unterstützen."
+      },
+      "en": {
+        "title": "Bones respond to loading",
+        "body": "Bones respond to mechanical loading. Weight-bearing activities such as walking or jumping can support bone strength."
+      },
+      "sources": [
+        "nih-activity-types"
+      ]
+    },
+    {
+      "id": "blattfuchs-schlaf",
+      "companion": "blattfuchs",
+      "order": 8,
+      "de": {
+        "title": "Wirkung am selben Tag",
+        "body": "Schon eine einzelne Einheit moderater bis intensiver Bewegung kann sich positiv auf die Schlafqualität auswirken."
+      },
+      "en": {
+        "title": "Benefits on the same day",
+        "body": "Even one session of moderate-to-vigorous activity can benefit sleep quality."
+      },
+      "sources": [
+        "cdc-benefits"
+      ]
+    },
+    {
+      "id": "blattfuchs-balance",
+      "companion": "blattfuchs",
+      "order": 9,
+      "de": {
+        "title": "Gleichgewicht trainieren",
+        "body": "Gleichgewicht ist eine eigene körperliche Fähigkeit. Gleichgewichtsübungen spielen besonders im höheren Alter eine Rolle, weil sie helfen können, Stürzen vorzubeugen."
+      },
+      "en": {
+        "title": "Training balance",
+        "body": "Balance is a distinct physical skill. Balance exercises are especially relevant in older age because they can help prevent falls."
+      },
+      "sources": [
+        "cdc-older"
+      ]
+    },
+    {
+      "id": "blattfuchs-sitzen",
+      "companion": "blattfuchs",
+      "order": 10,
+      "de": {
+        "title": "Sitzen und Training",
+        "body": "Langes Sitzen und körperliche Aktivität sind unterschiedliche Aspekte des Tages. Auch wer regelmäßig Sport treibt, kann viel Zeit im Sitzen verbringen."
+      },
+      "en": {
+        "title": "Sitting and exercise",
+        "body": "Sitting and physical activity are different aspects of a day. Someone who exercises regularly can still spend many hours sitting."
+      },
+      "sources": [
+        "who-activity"
+      ]
+    },
+    {
+      "id": "farnreh-alarm",
+      "companion": "farnreh",
+      "order": 1,
+      "de": {
+        "title": "Die körperliche Stressreaktion",
+        "body": "Unter Stress kann der Körper Hormone ausschütten, die den Puls beschleunigen und die Muskulatur anspannen. Stress lässt sich deshalb auch körperlich wahrnehmen."
+      },
+      "en": {
+        "title": "The physical stress response",
+        "body": "Stress can trigger the release of hormones that speed up your pulse and tense your muscles. This is one reason stress can be felt physically."
+      },
+      "sources": [
+        "medlineplus-stress"
+      ]
+    },
+    {
+      "id": "farnreh-kurz",
+      "companion": "farnreh",
+      "order": 2,
+      "de": {
+        "title": "Kurzzeitig und anhaltend",
+        "body": "Kurzzeitiger Stress ist Teil unseres natürlichen Reaktionssystems und kann in schwierigen Situationen hilfreich sein. Länger andauernder Stress kann dagegen die Gesundheit belasten."
+      },
+      "en": {
+        "title": "Short-term and prolonged",
+        "body": "Short-term stress is part of our natural response system and can be useful in demanding situations. Prolonged stress can take a toll on health."
+      },
+      "sources": [
+        "medlineplus-stress"
+      ]
+    },
+    {
+      "id": "farnreh-gedanken",
+      "companion": "farnreh",
+      "order": 3,
+      "de": {
+        "title": "Gedanken und Gefühle",
+        "body": "Wie wir eine Situation bewerten, kann beeinflussen, wie wir uns dabei fühlen. Die kognitive Verhaltenstherapie arbeitet unter anderem mit diesem Zusammenhang."
+      },
+      "en": {
+        "title": "Thoughts and feelings",
+        "body": "How we interpret a situation can influence how we feel about it. Exploring this connection is one part of cognitive behavioural therapy."
+      },
+      "sources": [
+        "nhs-thought"
+      ]
+    },
+    {
+      "id": "farnreh-aufmerksamkeit",
+      "companion": "farnreh",
+      "order": 4,
+      "de": {
+        "title": "Achtsamkeit",
+        "body": "Bei der Achtsamkeit richtet man die Aufmerksamkeit bewusst auf das gegenwärtige Erleben und versucht, es ohne Bewertung wahrzunehmen."
+      },
+      "en": {
+        "title": "Mindfulness",
+        "body": "Mindfulness involves deliberately attending to present experience and trying to observe it without judgement."
+      },
+      "sources": [
+        "nccih-mindfulness"
+      ]
+    },
+    {
+      "id": "farnreh-verbunden",
+      "companion": "farnreh",
+      "order": 5,
+      "de": {
+        "title": "Allein und einsam",
+        "body": "Soziale Isolation beschreibt einen Mangel an sozialen Kontakten. Einsamkeit ist dagegen ein subjektives Gefühl, das Menschen auch in Gesellschaft erleben können."
+      },
+      "en": {
+        "title": "Being alone and feeling lonely",
+        "body": "Social isolation describes a lack of social connections. Loneliness is a subjective feeling that can arise even when other people are around."
+      },
+      "sources": [
+        "cdc-social"
+      ]
+    },
+    {
+      "id": "farnreh-angst",
+      "companion": "farnreh",
+      "order": 6,
+      "de": {
+        "title": "Stress und Angst",
+        "body": "Stress steht häufig in Verbindung mit einer konkreten Belastung. Ängstlichkeit kann auch auftreten, wenn gerade keine unmittelbare Bedrohung besteht."
+      },
+      "en": {
+        "title": "Stress and anxiety",
+        "body": "Stress is often linked to a particular demand. Anxiety can also occur when there is no immediate threat."
+      },
+      "sources": [
+        "nimh-stress"
+      ]
+    },
+    {
+      "id": "farnreh-fokus",
+      "companion": "farnreh",
+      "order": 7,
+      "de": {
+        "title": "Konzentration unter Stress",
+        "body": "Stress kann es erschweren, sich zu konzentrieren, sich Dinge zu merken und Entscheidungen zu treffen. Solche Schwierigkeiten allein sagen aber wenig über ihre Ursache aus."
+      },
+      "en": {
+        "title": "Concentration under stress",
+        "body": "Stress can make it harder to concentrate, remember things and make decisions. These difficulties alone tell us little about their cause."
+      },
+      "sources": [
+        "nhs-stress"
+      ]
+    },
+    {
+      "id": "farnreh-bauch",
+      "companion": "farnreh",
+      "order": 8,
+      "de": {
+        "title": "Stress im Bauch",
+        "body": "Anspannung kann mit Magen-Darm-Beschwerden einhergehen. Bauchbeschwerden haben jedoch viele mögliche Ursachen."
+      },
+      "en": {
+        "title": "Stress and the gut",
+        "body": "Stress can be accompanied by digestive discomfort. Abdominal symptoms have many possible causes."
+      },
+      "sources": [
+        "nhs-stress"
+      ]
+    },
+    {
+      "id": "farnreh-schrift",
+      "companion": "farnreh",
+      "order": 9,
+      "de": {
+        "title": "Beobachtung und Bewertung",
+        "body": "Ein Gedankenprotokoll unterscheidet das Ereignis, die eigenen Gefühle und die Gedanken darüber. Diese Unterscheidung kann helfen, eine Situation aus einer anderen Perspektive zu betrachten."
+      },
+      "en": {
+        "title": "Observation and interpretation",
+        "body": "A thought record separates what happened, how you felt and how you interpreted it. This can help you consider a situation from another perspective."
+      },
+      "sources": [
+        "nhs-thought"
+      ]
+    },
+    {
+      "id": "farnreh-schlaf",
+      "companion": "farnreh",
+      "order": 10,
+      "de": {
+        "title": "Stress und Schlaf",
+        "body": "Stress kann sich auf das Schlafverhalten auswirken. Manche Menschen schlafen in belastenden Zeiten weniger, andere mehr."
+      },
+      "en": {
+        "title": "Stress and sleep",
+        "body": "Stress can affect sleep patterns. Some people sleep less during demanding periods, while others sleep more."
+      },
+      "sources": [
+        "nhs-stress"
+      ]
+    },
+    {
+      "id": "mooskatze-zyklen",
+      "companion": "mooskatze",
+      "order": 1,
+      "de": {
+        "title": "Schlaf in Zyklen",
+        "body": "Während einer Nacht durchlaufen wir mehrmals unterschiedliche Schlafphasen. Ein vollständiger Zyklus dauert häufig etwa 80 bis 100 Minuten."
+      },
+      "en": {
+        "title": "Sleep comes in cycles",
+        "body": "We pass through different sleep stages several times a night. A full cycle often lasts around 80 to 100 minutes."
+      },
+      "sources": [
+        "nih-stages"
+      ]
+    },
+    {
+      "id": "mooskatze-tief",
+      "companion": "mooskatze",
+      "order": 2,
+      "de": {
+        "title": "Wann wir tief schlafen",
+        "body": "Der Anteil des Tiefschlafs ist meist in der ersten Nachthälfte größer. REM-Schlaf nimmt im späteren Verlauf der Nacht häufig mehr Raum ein."
+      },
+      "en": {
+        "title": "When we sleep deeply",
+        "body": "Deep sleep usually accounts for more of the earlier part of the night. REM sleep tends to occupy more time later on."
+      },
+      "sources": [
+        "nih-stages"
+      ]
+    },
+    {
+      "id": "mooskatze-rem",
+      "companion": "mooskatze",
+      "order": 3,
+      "de": {
+        "title": "Bewegte Augen",
+        "body": "REM steht für Rapid Eye Movement, schnelle Augenbewegungen. In dieser Schlafphase ist das Gehirn aktiv, während viele Skelettmuskeln vorübergehend erschlaffen."
+      },
+      "en": {
+        "title": "Moving eyes",
+        "body": "REM stands for rapid eye movement. During this sleep phase the brain is active while many skeletal muscles temporarily lose their tone."
+      },
+      "sources": [
+        "nih-stages"
+      ]
+    },
+    {
+      "id": "mooskatze-wachen",
+      "companion": "mooskatze",
+      "order": 4,
+      "de": {
+        "title": "Kurze Wachmomente",
+        "body": "Zwischen den Schlafzyklen können kurze Wachphasen auftreten. Solche Momente gehören auch zum normalen Schlaf."
+      },
+      "en": {
+        "title": "Brief awakenings",
+        "body": "Brief awakenings can occur between sleep cycles. These moments are also a part of normal sleep."
+      },
+      "sources": [
+        "nih-stages"
+      ]
+    },
+    {
+      "id": "mooskatze-druck",
+      "companion": "mooskatze",
+      "order": 5,
+      "de": {
+        "title": "Schlafdruck",
+        "body": "Während wir wach sind, steigt der Schlafdruck. Dabei spielt unter anderem der Botenstoff Adenosin eine Rolle, dessen Konzentration während des Schlafs wieder sinkt."
+      },
+      "en": {
+        "title": "Sleep pressure",
+        "body": "Sleep pressure builds while we are awake. Adenosine is one of the substances involved, and its level decreases during sleep."
+      },
+      "sources": [
+        "nih-clock"
+      ]
+    },
+    {
+      "id": "mooskatze-licht",
+      "companion": "mooskatze",
+      "order": 6,
+      "de": {
+        "title": "Die innere Uhr",
+        "body": "Licht, das über die Augen aufgenommen wird, hilft dem Gehirn, die innere Uhr auf Tag und Nacht abzustimmen."
+      },
+      "en": {
+        "title": "Your internal clock",
+        "body": "Light entering the eyes helps the brain synchronise the internal clock with the day-night cycle."
+      },
+      "sources": [
+        "nih-clock"
+      ]
+    },
+    {
+      "id": "mooskatze-melatonin",
+      "companion": "mooskatze",
+      "order": 7,
+      "de": {
+        "title": "Ein Signal für die Nacht",
+        "body": "Der Körper bildet bei Dunkelheit das Hormon Melatonin. Helles künstliches Licht am späten Abend kann den natürlichen Anstieg beeinflussen."
+      },
+      "en": {
+        "title": "A night-time signal",
+        "body": "The body produces the hormone melatonin in darkness. Bright artificial light late in the evening can affect its natural rise."
+      },
+      "sources": [
+        "nih-clock"
+      ]
+    },
+    {
+      "id": "mooskatze-puls",
+      "companion": "mooskatze",
+      "order": 8,
+      "de": {
+        "title": "Puls und Blutdruck im Schlaf",
+        "body": "In vielen Non-REM-Schlafphasen sinken Herzfrequenz und Blutdruck. Im REM-Schlaf verändern sich diese Werte wieder."
+      },
+      "en": {
+        "title": "Heart rate and blood pressure during sleep",
+        "body": "Heart rate and blood pressure fall during much of non-REM sleep. They change again during REM sleep."
+      },
+      "sources": [
+        "nih-why-sleep"
+      ]
+    },
+    {
+      "id": "mooskatze-lernen",
+      "companion": "mooskatze",
+      "order": 9,
+      "de": {
+        "title": "Schlaf und Lernen",
+        "body": "Ausreichender Schlaf unterstützt Lernen und Aufmerksamkeit. Schlafmangel kann die Reaktionszeit verlängern und die Zahl der Fehler erhöhen."
+      },
+      "en": {
+        "title": "Sleep and learning",
+        "body": "Adequate sleep supports learning and attention. Sleep loss can slow reaction times and increase mistakes."
+      },
+      "sources": [
+        "nih-sleep-effects"
+      ]
+    },
+    {
+      "id": "mooskatze-jugend",
+      "companion": "mooskatze",
+      "order": 10,
+      "de": {
+        "title": "Die Uhr verändert sich",
+        "body": "Die innere Uhr verändert sich im Laufe des Lebens. Jugendliche werden im Durchschnitt später müde als jüngere Kinder und viele Erwachsene."
+      },
+      "en": {
+        "title": "The clock changes with age",
+        "body": "The internal clock changes over a lifetime. Teenagers tend to become sleepy later than younger children and many adults."
+      },
+      "sources": [
+        "nih-clock"
+      ]
+    },
+    {
+      "id": "pilzvogel-eisen",
+      "companion": "pilzvogel",
+      "order": 1,
+      "de": {
+        "title": "Vitamin C und Eisen",
+        "body": "Vitamin C verbessert die Aufnahme von Eisen aus pflanzlichen Lebensmitteln. Linsen mit Paprika sind ein Beispiel für diese Kombination."
+      },
+      "en": {
+        "title": "Vitamin C and iron",
+        "body": "Vitamin C improves the absorption of iron from plant foods. Lentils with sweet peppers are one example of this pairing."
+      },
+      "sources": [
+        "nih-iron"
+      ]
+    },
+    {
+      "id": "pilzvogel-huelsen",
+      "companion": "pilzvogel",
+      "order": 2,
+      "de": {
+        "title": "Eiweiß und Ballaststoffe",
+        "body": "Hülsenfrüchte wie Linsen, Bohnen und Kichererbsen enthalten pflanzliches Eiweiß und Ballaststoffe."
+      },
+      "en": {
+        "title": "Protein and fibre",
+        "body": "Pulses such as lentils, beans and chickpeas provide plant protein and dietary fibre."
+      },
+      "sources": [
+        "nhs-eatwell"
+      ]
+    },
+    {
+      "id": "pilzvogel-vollkorn",
+      "companion": "pilzvogel",
+      "order": 3,
+      "de": {
+        "title": "Mehr vom Korn",
+        "body": "Vollkorn enthält auch die äußeren Schichten und den Keim des Getreidekorns. Diese Bestandteile liefern unter anderem Ballaststoffe."
+      },
+      "en": {
+        "title": "More of the grain",
+        "body": "Whole grains retain the outer layers and germ of the grain. These parts provide, among other nutrients, dietary fibre."
+      },
+      "sources": [
+        "nhs-wholegrain"
+      ]
+    },
+    {
+      "id": "pilzvogel-tiefkuehl",
+      "companion": "pilzvogel",
+      "order": 4,
+      "de": {
+        "title": "Frisch oder tiefgekühlt?",
+        "body": "Auch tiefgekühltes und konserviertes Obst und Gemüse zählen in Ernährungsempfehlungen als Obst und Gemüse. Frische Ware ist also keine Voraussetzung für eine abwechslungsreiche Auswahl."
+      },
+      "en": {
+        "title": "Fresh or frozen?",
+        "body": "Frozen and canned produce also count as fruit and vegetables in dietary guidance. A varied selection does not have to consist entirely of fresh produce."
+      },
+      "sources": [
+        "nhs-five"
+      ]
+    },
+    {
+      "id": "pilzvogel-speichel",
+      "companion": "pilzvogel",
+      "order": 5,
+      "de": {
+        "title": "Verdauung beginnt im Mund",
+        "body": "Während du kaust, beginnt ein Enzym im Speichel damit, Stärke aus Lebensmitteln wie Brot oder Reis aufzuspalten."
+      },
+      "en": {
+        "title": "Digestion starts in the mouth",
+        "body": "As you chew, an enzyme in saliva starts breaking down starch from foods such as bread or rice."
+      },
+      "sources": [
+        "niddk-digestion"
+      ]
+    },
+    {
+      "id": "pilzvogel-galle",
+      "companion": "pilzvogel",
+      "order": 6,
+      "de": {
+        "title": "Wofür Galle da ist",
+        "body": "Die Leber produziert Galle, die in der Gallenblase gespeichert werden kann. Sie hilft dabei, Fette zu verdauen."
+      },
+      "en": {
+        "title": "What bile does",
+        "body": "The liver makes bile, which can be stored in the gallbladder. Bile helps digest fats."
+      },
+      "sources": [
+        "niddk-digestion"
+      ]
+    },
+    {
+      "id": "pilzvogel-aufnahme",
+      "companion": "pilzvogel",
+      "order": 7,
+      "de": {
+        "title": "Der Dünndarm",
+        "body": "Die meisten Nährstoffe aus der Nahrung werden im Dünndarm aufgenommen. Anschließend gelangen sie über Blut oder Lymphe weiter in den Körper."
+      },
+      "en": {
+        "title": "The small intestine",
+        "body": "Most nutrients from food are absorbed in the small intestine, then carried onward through the blood or lymphatic system."
+      },
+      "sources": [
+        "niddk-digestion"
+      ]
+    },
+    {
+      "id": "pilzvogel-darmflora",
+      "companion": "pilzvogel",
+      "order": 8,
+      "de": {
+        "title": "Mitbewohner im Darm",
+        "body": "Bakterien im Dickdarm helfen beim Abbau verbleibender Nahrungsbestandteile. Einige tragen außerdem zur Bildung von Vitamin K bei."
+      },
+      "en": {
+        "title": "Gut inhabitants",
+        "body": "Bacteria in the large intestine help break down remaining food components. Some also contribute to vitamin K production."
+      },
+      "sources": [
+        "niddk-digestion"
+      ]
+    },
+    {
+      "id": "pilzvogel-ballaststoffe",
+      "companion": "pilzvogel",
+      "order": 9,
+      "de": {
+        "title": "Nahrung für Darmbakterien",
+        "body": "Bestimmte Ballaststoffe aus Pflanzen können von Darmbakterien verwertet werden. Darmbakterien unterscheiden sich darin, welche pflanzlichen Kohlenhydrate sie abbauen können."
+      },
+      "en": {
+        "title": "Food for gut bacteria",
+        "body": "Some fibres from plants can be used by gut bacteria. Different gut bacteria vary in which plant carbohydrates they can break down."
+      },
+      "sources": [
+        "fiber-microbes"
+      ]
+    },
+    {
+      "id": "pilzvogel-vitaminc",
+      "companion": "pilzvogel",
+      "order": 10,
+      "de": {
+        "title": "Vitamin C und Kollagen",
+        "body": "Vitamin C wird auch für die Bildung von Kollagen benötigt. Dieses Protein ist unter anderem für die Wundheilung wichtig."
+      },
+      "en": {
+        "title": "Vitamin C and collagen",
+        "body": "Vitamin C is also needed to produce collagen. This protein plays an important role in wound healing."
+      },
+      "sources": [
+        "nih-vitc"
+      ]
+    }
+  ]
+}

@@ -27,8 +27,8 @@ it('validates input and repeat policy for all predefined trackers', () => {
   for (const tracker of defaultTrackers) {
     const [group, id] = tracker.id.split(':');
     const expected = tracker.id === 'social:satisfaction' ? ['Very low', 'Low', 'Moderate', 'High', 'Very high'] : group === 'lifestyle' ? (id === 'time-outdoors' ? ['duration', 'min'] : typed[id]) : group === 'digital' && id.endsWith('screen-time') ? ['duration', 'h'] : undefined;
-    expect(acceptsPresence(tracker), tracker.id).toBe(!expected);
-    expect(needsValue(tracker, yes), tracker.id).toBe(Boolean(expected));
+    expect(acceptsPresence(tracker), tracker.id).toBe(!expected || tracker.id==='lifestyle:time-outdoors');
+    expect(needsValue(tracker, yes), tracker.id).toBe(Boolean(expected)&&tracker.id!=='lifestyle:time-outdoors');
     expect(allowsEvents(tracker), tracker.id).toBe(!expected &&
       (['food', 'medication', 'lifestyle'].includes(group) || (group === 'meals' && id !== 'uncertain-ingredients')));
     if (!expected) continue;

@@ -67,6 +67,7 @@
   function update(id: string, patch: Partial<TrackerDefinition>) {
     return write(() => db.transaction('rw', db.trackers, db.settings, async () => {
       const tracker = config?.trackers.find((item) => item.id === id);
+      if(tracker&&patch.enabled!==undefined)await setTrackerEnabled(tracker,patch.enabled);
       if (tracker && !await db.trackers.update(id, patch)) await db.trackers.add({ ...tracker, ...patch });
       if (patch.enabled) await db.updatePreferences({ onboardingComplete: true });
     }));

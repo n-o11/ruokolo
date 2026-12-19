@@ -98,8 +98,8 @@ test('insights separates records and events, handles uncertainty and filters per
   await page.getByRole('button', { name: 'Open statistics for Vegan day' }).click();
   const vegan = page.getByRole('dialog', { name: 'Vegan day' });
   await expect(vegan.getByText('2 / 15 days recorded')).toBeVisible();
-  await expect(vegan.locator('.state-counts div').filter({ hasText: 'Unknown' })).toContainText('1');
-  await expect(vegan.locator('.state-counts div').filter({ hasText: 'Confirmed' })).toContainText('1');
+  await expect(vegan.locator('.state-counts div').filter({ hasText: 'Unknown' })).toContainText('0');
+  await expect(vegan.locator('.state-counts div').filter({ hasText: 'Confirmed' })).toContainText('2');
   await vegan.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByText('Group statistics', { exact: true }).click();
   await expect(page.getByText('2 recorded meal-origin events.', { exact: false })).toBeVisible();

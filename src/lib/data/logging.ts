@@ -1,3 +1,4 @@
+import {selectionIds} from '../domain/grouped-input';
 import type { LocalDate } from '../domain/local-date';
 import { isPhysicalSymptom } from '../domain/acceptance-catalogue';
 import type { LogEntry, Observation } from '../domain/trackers';
@@ -47,9 +48,11 @@ export function answerPresence(trackerId: string, date: LocalDate, answer: 'posi
     const previous = day.observations.find(row => row.trackerId === trackerId);
     const clearing = previous?.state === answer;
     const assessment = assessAbstinence(trackerId, day);
+    const children=new Set(selectionIds(trackerId));
+    if(day.observations.some(r=>children.has(r.trackerId))||day.events.some(r=>children.has(r.trackerId)))throw new ReviewEntry('Review the existing details before changing this answer.');
     if ((previous?.state === 'positive' && previous.value) || (clearing && previous?.note) ||
         day.events.some(row => row.trackerId === trackerId || row.food?.categoryIds?.includes(trackerId)) ||
-        (assessment && ['uncertain', 'contradicted'].includes(assessment.status))) {
+        (assessment?.status === 'contradicted')) {
       throw new ReviewEntry('Review the existing details before changing this answer.');
     }
     const undo = await changeObservation(trackerId, date, clearing ? undefined : { state: answer, note: previous?.note });
@@ -156,5 +159,23 @@ export async function removeGroupedEntry(parent:string,date:LocalDate):Promise<U
  return ()=>db.transaction('rw',db.dailyObservations,db.logEntries,async()=>{
  if((await db.dailyObservations.where('date').equals(date).toArray()).some(r=>ids.has(r.trackerId))||(await db.logEntries.where('date').equals(date).toArray()).some(r=>ids.has(r.trackerId)))return false;
  await db.dailyObservations.bulkPut(daily);await db.logEntries.bulkPut(events);return true;});
+ });
+}
+
+// Rating toggles use the same guarded Undo transaction as other journal changes.
+export function answerRating(trackerId:string,date:LocalDate,amount:number):Promise<Undo>{
+ return updateObservation(trackerId,date,previous=>{
+ const same=previous?.state==='positive'&&previous.value?.kind==='number'&&previous.value.unit==='score'&&previous.value.amount===amount;
+ if(same)return previous.note?{state:'positive',note:previous.note,noteOnly:true}:undefined;
+ return {state:'positive',value:{kind:'number',amount,unit:'score',measure:'rating'},note:previous?.note};
+ });
+}
+
+export async function updateGroupedEntry(parent:string,date:LocalDate,write:()=>Promise<void>):Promise<Undo>{
+ const ids=new Set([parent,...selectionIds(parent)]);
+ return db.transaction('rw',db.trackers,db.dailyObservations,db.logEntries,async()=>{
+ const capture=async()=>({daily:(await db.dailyObservations.where('date').equals(date).toArray()).filter(r=>ids.has(r.trackerId)),events:(await db.logEntries.where('date').equals(date).toArray()).filter(r=>ids.has(r.trackerId))});
+ const previous=await capture();await write();const written=await capture();
+ return ()=>db.transaction('rw',db.dailyObservations,db.logEntries,async()=>{if(JSON.stringify(await capture())!==JSON.stringify(written))return false;await db.dailyObservations.bulkDelete(written.daily.map(r=>[r.trackerId,date]));await db.logEntries.bulkDelete(written.events.map(r=>r.id));await db.dailyObservations.bulkPut(previous.daily);await db.logEntries.bulkPut(previous.events);return true;});
  });
 }

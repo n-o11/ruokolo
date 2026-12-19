@@ -1,3 +1,6 @@
+import TreePine from 'lucide-svelte/icons/tree-pine';
+import SmilePlus from 'lucide-svelte/icons/smile-plus';
+import LeafIcon from 'lucide-svelte/icons/leaf';
 import WeatherSun from 'lucide-svelte/icons/sun';
 import WeatherCloud from 'lucide-svelte/icons/cloud';
 import WeatherRain from 'lucide-svelte/icons/cloud-rain';
@@ -220,6 +223,9 @@ export function trackerIcon(tracker: TrackerDefinition) {
   if(tracker.id==='food:caffeine')return Coffee;
   if(/food:.*(juice|smoothie)/.test(tracker.id))return CupSoda;
   if(tracker.id==='food:sweeteners')return FlaskConical;
+  if(tracker.id==='lifestyle:time-outdoors')return TreePine;
+  if(tracker.id==='mental:connected')return SmilePlus;
+  if(tracker.id==='mental:relaxation')return LeafIcon;
   if(tracker.id==='food:savoury-baked-goods')return Sandwich;
   if(/lactose|dairy/.test(tracker.id))return Milk;
   if(/alcohol/.test(tracker.id))return Wine;

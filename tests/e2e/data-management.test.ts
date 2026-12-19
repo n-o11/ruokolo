@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+const appVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
 import { open, readFile } from 'node:fs/promises';
 
 test('downloads a JSON backup, rejects invalid input, and confirms replacement and local deletion', async ({ page }) => {
@@ -15,7 +17,7 @@ test('downloads a JSON backup, rejects invalid input, and confirms replacement a
   await page.getByRole('button', { name: 'Download JSON backup' }).click();
   const file = await downloaded;
   const backup = await readFile(await file.path(), 'utf8');
-  expect(JSON.parse(backup).appVersion).toBe('0.9.3');
+  expect(JSON.parse(backup).appVersion).toBe(appVersion);
   expect(JSON.parse(backup).data.days[0].note).toBe('=Synthetic backup note');
   await expect(page.getByText('Backup prepared. Check your browser’s downloads.')).toBeVisible();
 

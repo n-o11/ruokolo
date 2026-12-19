@@ -68,13 +68,13 @@ test('confirms linked tracker activation only on save and reverses the alcohol-f
   await button(page, 'Cancel').click();
   await create();
   await button(page, 'Start challenge').click();
-  await button(page, 'Mark alcohol-free').click();
-  await expect(button(page, 'Undo alcohol-free day')).toBeVisible();
+  await button(page, 'Met: Alcohol-free days').click();
+  await expect(button(page, 'Met: Alcohol-free days')).toHaveAttribute('aria-pressed','true');
   await nav(page, 'Today');
   await expect(button(page, 'No: Alcohol')).toHaveAttribute('aria-pressed', 'true');
   await nav(page, 'Challenges');
-  await button(page, 'Undo alcohol-free day').click();
-  await expect(button(page, 'Mark alcohol-free')).toBeVisible();
+  await button(page, 'Met: Alcohol-free days').click();
+  await expect(button(page, 'Met: Alcohol-free days')).toBeVisible();
   await nav(page, 'Today');
   await expect(button(page, 'No: Alcohol')).toHaveAttribute('aria-pressed', 'false');
   await nav(page, 'Settings');

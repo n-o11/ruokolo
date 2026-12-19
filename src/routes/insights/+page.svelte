@@ -1,4 +1,6 @@
 <script lang="ts">
+ import Evidence from '$lib/ui/Evidence.svelte';
+ import {trackerExplanation} from '$lib/domain/explanations';
  import {ratingText} from '$lib/domain/tracker-input';
  import GroupedSummary from "$lib/ui/GroupedSummary.svelte";
  import { ordinaryTrackers } from "$lib/domain/grouped-input";
@@ -219,6 +221,7 @@
           </details>
         {/if}
         <p class="journal-key">{t("These counts use your entries. Food comparisons can also use the ingredients you logged.", $locale)}</p>
+        <Evidence expanded heading explanation={trackerExplanation(detail.goal?.source ?? detail.sourceId ?? detail.id)} />
       </Sheet>
     {/if}
     {@render plantsSummary()}

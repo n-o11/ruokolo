@@ -16,13 +16,14 @@ for (const language of ['en', 'de'] as const) test.describe(language,()=>{test.u
   await page.getByRole('button', { name: de ? 'Loslegen' : 'Get started', exact: true }).click();
   await page.getByRole('article', { name: de ? 'Schlafdauer' : 'Sleep duration', exact: true }).locator('.tile-name').click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByText(de ? 'Warum das wichtig ist' : 'Why this matters', { exact: true }).click();
+  await expect(sheet.getByRole('heading', { name: de ? 'Warum das wichtig ist' : 'Why this matters', exact: true })).toBeVisible();
+  await expect(sheet.locator('.tracker-explanation')).not.toHaveJSProperty('tagName', 'DETAILS');
   await expect(sheet).toContainText(de ? 'Wie lange du schläfst, kann mit deiner Energie, Stimmung und Konzentration am nächsten Tag zusammenhängen. Wenn du deinen Schlaf erfasst, kannst du diese Zusammenhänge untersuchen.' : 'How long you sleep may be related to your energy, mood and concentration the following day. Tracking your sleep can help you explore these connections.');
   await expect(sheet.locator('a[href="https://www.nhlbi.nih.gov/health/sleep/why-sleep-important"]')).toBeVisible();
   await sheet.getByRole('button', { name: de ? 'Dialog schließen' : 'Close dialog' }).click();
   await page.getByRole('navigation').getByRole('link', { name: de ? 'Einstellungen' : 'Settings', exact: true }).click();
   await page.getByRole('link', { name: de ? 'Über Ruokolo' : 'About Ruokolo', exact: true }).click();
-  await why.locator('summary').click();
+  await expect(why.locator('summary')).toHaveCount(0);
   await expect(why.locator('li')).toHaveText(questions[language]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(de ? 1440 : 390);
   if (process.env.CAPTURE_BETA && test.info().project.name === 'chromium') await page.screenshot({ path: `test-results/release-review/${language}-introduction.png` });

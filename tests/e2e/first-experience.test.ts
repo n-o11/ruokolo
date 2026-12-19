@@ -97,7 +97,8 @@ for (const profile of [
     await expect(primary(page).getByRole('link')).toHaveCount(5);
     await page.reload();
     const workout = page.getByRole('article', { name: 'Workout', exact: true });
-    await expect(workout).toContainText('Daily exercise');
+    await expect(workout).not.toContainText('Daily exercise');
+    await expect(page.locator('.linked-progress')).toHaveCount(0);
     await expect(workout.getByRole('button', { name: 'No: Workout' })).toBeVisible();
     await expect(page.getByRole('article', { name: 'Daily exercise', exact: true })).toHaveCount(0);
     await expect(tiles(page)).toHaveCount(13);

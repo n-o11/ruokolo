@@ -50,7 +50,8 @@ export function trackerDay(history: History, definition: string | TrackerDefinit
   const trackerId = typeof definition === 'string' ? definition : definition.id;
   const tracker = typeof definition === 'string' ? catalogueTrackers.get(definition) : definition;
   const day = history.get(date) ?? emptyDay;
-  const observation = groupedObservation(trackerId,date,[...day.observations,...day.events.filter(r=>groupedParent(r.trackerId)===trackerId)]);
+  const savedObservation = groupedObservation(trackerId,date,[...day.observations,...day.events.filter(r=>groupedParent(r.trackerId)===trackerId)]);
+  const observation=savedObservation?.state==='positive'&&savedObservation.noteOnly?undefined:savedObservation;
   const events = day.events.filter((event) => event.trackerId === trackerId ||
     event.food?.categoryIds?.includes(trackerId));
   const evidence = events.filter((event) => event.state === 'positive');

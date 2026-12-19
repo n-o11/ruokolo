@@ -47,7 +47,7 @@ test('walking target edits retain earlier answers and their applicable goal',asy
   await page.getByRole('dialog').getByLabel('Personal target').fill('6000');
   await page.getByRole('dialog').getByRole('button',{name:'Save tracker'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('.tracker-tile').filter({hasText:'Walking'})).toContainText('6,000');
+  await expect(page.getByRole('article',{name:'Walking ≥ 6,000 steps',exact:true})).toBeVisible();
   const history=await page.evaluate(async()=>{
     const database=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('eatpattern');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
     const tx=database.transaction(['trackers','dailyObservations'],'readonly');

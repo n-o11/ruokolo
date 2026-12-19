@@ -90,7 +90,7 @@ export function periodAnswers(history: History, tracker: TrackerDefinition, rang
 function presence(day: DaySnapshot, trackerId: string): boolean | undefined {
   const assessment = assessAbstinence(trackerId, day);
   if (assessment) {
-    if (assessment.status === 'confirmed') return true;
+    if ((assessment.status === 'confirmed' || assessment.status === 'personal')) return true;
     if (assessment.status === 'negative' || assessment.status === 'contradicted') return false;
     return undefined;
   }

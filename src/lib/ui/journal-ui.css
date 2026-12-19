@@ -71,3 +71,16 @@ main:has(.journal-surface) { width:min(100%,64rem); }
 
 .insight-stat { grid-area:1 / 2; }
 .insight-coverage {grid-column:1 / -1;color:var(--muted);font-size:.78rem;line-height:1.4;margin-top:.15rem;}
+
+.answer-pair button[aria-pressed=true]{background:var(--selected);color:var(--text);border:2px solid var(--accent);font-weight:700;}
+.plant-launch{gap:12px;flex-wrap:wrap;}
+.sheet{border:2px solid var(--field-line);box-shadow:0 12px 48px #0006;}
+.sheet::backdrop{background:#0009;}
+
+.optional-duration{display:flex;flex-direction:column;gap:8px;align-items:stretch;}
+.historical-trackers{margin-top:1.2rem;}
+.settings-home label:has(small) span{display:flex;flex-direction:column;gap:4px;}
+.today-heading{flex-wrap:wrap;}
+.garden-entry{display:inline-flex;align-items:center;gap:.4rem;min-height:44px;padding:.45rem .65rem;border:1px solid var(--field-line);border-radius:.7rem;background:var(--surface);color:var(--text);font-size:.9rem;white-space:nowrap;text-decoration:none;position:relative;}
+.garden-notification{width:7px;height:7px;flex:none;border-radius:50%;background:var(--accent);}
+.settings-home .garden-open{color:var(--accent);background:var(--selected);border-radius:.7rem;margin-bottom:.6rem;}

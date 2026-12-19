@@ -2,8 +2,9 @@ import { bilingual } from '../i18n';
 import type { History } from './analytics';
 import type { DateRange } from './periods';
 import type { LocalDate } from './local-date';
+import {plantLogTrackerId} from './plant-log';
+export {plantLogTrackerId,plantLogTracker} from './plant-log';
 
-export const plantLogTrackerId = 'food:identified-plants';
 
 export const plantCategories = ["Vegetables","Fruits","Legumes","Grains","Nuts","Seeds","Herbs","Spices","Fungi","Other"] as const;
 export type PlantCategory = typeof plantCategories[number];

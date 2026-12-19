@@ -32,9 +32,9 @@ test('seven consecutive days across Monday, calendar weeks and ongoing habits', 
   await expect(progress).toContainText('0 / 7');
   await expect(snack.locator('.challenge-period')).toHaveText(/Dec 12, 2026.*Dec 18, 2026/);
   await expect(snack.locator('.challenge-history')).toHaveCount(0);
-  await snack.getByText('Complete today').click();
+  await snack.getByRole('button',{name:'Met: Snack-free days',exact:true}).click();
   await expect(progress).toContainText('1 / 7');
-  await snack.getByText('Undo today').click();
+  await snack.getByRole('button',{name:'Met: Snack-free days',exact:true}).click();
   await expect(progress).toContainText('0 / 7');
   await snack.getByRole('heading').click();
   for (const [startDate, last] of [['2026-12-11', 'Dec 17'], ['2026-12-12', 'Dec 18']]) {
@@ -62,16 +62,16 @@ test('seven consecutive days across Monday, calendar weeks and ongoing habits', 
   await submit.click();
   const writing = page.getByRole('article', { name: 'Writing' });
   await expect(writing.locator('.challenge-period')).toContainText('Since Dec 12, 2026');
-  await writing.getByText('Complete today').click();
-  await expect(writing.getByText('Undo today')).toBeVisible();
+  await writing.getByRole('button',{name:'Met: Writing',exact:true}).click();
+  await expect(writing.getByRole('button',{name:'Met: Writing',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.reload();
-  await expect(snack.getByText('Complete today')).toBeVisible();
+  await expect(snack.getByRole('button',{name:'Met: Snack-free days',exact:true})).toBeVisible();
   for (const width of [320, 390, 1152]) {
     await page.setViewportSize({ width, height: width === 1152 ? 600 : 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     if (width !== 320) await capture(page, browserName, 'cards-' + width);
   }
-  await snack.getByText('Complete today').click();
+  await snack.getByRole('button',{name:'Met: Snack-free days',exact:true}).click();
   await expect(progress).toContainText('1 / 7');
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'));
   await page.reload();
@@ -80,7 +80,7 @@ test('seven consecutive days across Monday, calendar weeks and ongoing habits', 
   await expect(yoga.locator('.challenge-numbers')).toContainText('0 / 7');
   await expect(yoga.locator('.lifetime')).toContainText('Lifetime · 1 day');
   await expect(writing.locator('.challenge-numbers')).toContainText('1 / 3');
-  await snack.getByText('Complete today').click();
+  await snack.getByRole('button',{name:'Met: Snack-free days',exact:true}).click();
   await expect(progress).toContainText('2 / 7');
 });
 
@@ -105,7 +105,7 @@ test('daily habits accumulate across Mondays while weekly achievements survive e
   await dialog.getByRole('spinbutton', { name: 'Days per week' }).fill('1');
   await dialog.getByText('Save challenge').click();
   const weekly = page.getByRole('article', { name: 'Weekly stretch' });
-  await weekly.getByText('Complete today').click();
+  await weekly.getByRole('button',{name:'Met: Weekly stretch',exact:true}).click();
   await expect(weekly.locator('.challenge-numbers')).toContainText('1 / 1');
   await page.clock.setFixedTime(new Date('2026-12-14T12:00:00Z'));
   await page.reload();
@@ -114,7 +114,7 @@ test('daily habits accumulate across Mondays while weekly achievements survive e
   await expect(habit).toContainText('2 days completed');
   await expect(weekly.locator('.challenge-numbers')).toContainText('0 / 1');
   await expect(weekly.locator('.lifetime')).toHaveText('Lifetime · 1 day · 1 weekly target met');
-  await weekly.getByText('Complete today').click();
+  await weekly.getByRole('button',{name:'Met: Weekly stretch',exact:true}).click();
   await weekly.getByRole('heading').click();
   await weekly.locator('.challenge-menu summary').click();
   await weekly.getByRole('button', { name: 'Edit Weekly stretch' }).click();
@@ -130,9 +130,12 @@ test('daily habits accumulate across Mondays while weekly achievements survive e
   await page.getByRole('navigation').getByText('Today').click();
   await expect(page.locator('main h1')).toHaveText(/Welcome to Ruokolo|Today/);
   if(await page.getByRole('button', { name: 'Get started' }).count())await page.getByRole('button', { name: 'Get started' }).click();
-  await expect(page.getByRole('article', { name: 'Meditation' })).toContainText('2 days completed');
+  await expect(page.getByRole('article', { name: 'Meditation' })).toHaveAttribute('data-observation', 'positive');
+  await expect(page.locator('.linked-progress')).toHaveCount(0);
   await page.getByRole('button', { name: 'Previous day' }).click();
-  await expect(page.getByRole('article', { name: 'Meditation' })).toContainText('1 day completed');
+  await expect(page.getByRole('article', { name: 'Meditation' })).toHaveAttribute('data-observation', 'positive');
+  await page.getByRole('navigation').getByText('Challenges', { exact: true }).click();
+  await expect(habit).toContainText('2 days completed');
 });
 
 test('water activation asks for a recording mode and retains measurements', async ({ page, browserName }) => {
