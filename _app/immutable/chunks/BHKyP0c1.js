@@ -1,0 +1,1 @@
+function t(r,a){const n=new URLSearchParams({date:r});return a&&n.set("tracker",a),"#journal?"+n.toString()}function e(r){return new URLSearchParams(r.startsWith("#journal?")?r.slice(9):"")}export{t as j,e as r};
