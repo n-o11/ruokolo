@@ -1,1 +1,0 @@
-import"./3YARUKhk.js";import{n as i,o,s as p,r as m,t as l,d as c,a as d,c as v}from"./93-vTuPS.js";import{C as f}from"./CawWG5Bu.js";var h=v('<span class="tracker-detail-name svelte-1k08r64"><span> </span><!></span>');function x(r,s){var a=h(),e=i(a),t=o(e,!0),n=p(e);f(n,{size:16,"aria-hidden":"true"}),m(a),l(()=>c(t,s.name)),d(r,a)}export{x as T};

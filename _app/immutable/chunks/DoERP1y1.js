@@ -1,1 +1,0 @@
-import{h as o,j as v,g as y,E as f,v as l,w as m,x as p,y as i,H as T,z as g}from"./93-vTuPS.js";import{B as A}from"./koI7lFEr.js";function x(d,_,e){var s;o&&(s=g,v());var r=new A(d);y(()=>{var a=_()??null;if(o){var h=l(s),c=h===T,u=a!==null;if(c!==u){var t=m();p(t),r.anchor=t,i(!1),r.ensure(a,a&&(n=>e(n,a))),i(!0);return}}r.ensure(a,a&&(n=>e(n,a)))},f)}export{x as c};

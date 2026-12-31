@@ -1,0 +1,1 @@
+import{d as a,i as u}from"./C1YclGMN.js";import{r as l}from"./B-HuQxHI.js";function m(){const{trackers:s,groups:i,settings:n,dailyObservations:r,logEntries:t,days:o}=a;return a.transaction("r",[s,i,n,r,t,o],async()=>{const[e,d,y,c]=await Promise.all([l(),r.toArray(),t.toArray(),o.toArray()]);return{...e,history:u(d,y,c)}})}export{m as r};

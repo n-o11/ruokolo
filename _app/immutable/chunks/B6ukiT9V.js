@@ -1,1 +1,0 @@
-const e={positive:"Yes",negative:"No",unknown:"Unknown",missing:"Not recorded"},n={presence:"Yes / No",count:"Counter",quantity:"Quantity",duration:"Duration",severity:"Severity",rating:"Rating","unique-items":"Unique items",notes:"Text"};function i(t){return t?.state==="positive"&&t.noteOnly?"missing":t?.state??"missing"}export{i as a,e as o,n as t};
